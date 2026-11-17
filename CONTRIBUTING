@@ -1,0 +1,102 @@
+# Guía para colaborar en SensorCheck
+
+Estas reglas sirven para que todo el equipo trabaje de la misma forma y no se rompa nada en la rama principal.
+
+## 1. Regla de oro
+
+**Nadie sube cambios directo a `main`.** Todo cambio entra por una rama propia y un **Merge Request (MR)** que revisa al menos otro integrante.
+
+## 2. Ramas
+
+### Ramas fijas
+
+| Rama | Uso |
+|---|---|
+| `main` | Versión estable y revisada. Protegida. |
+| `develop` | (Opcional, cuando empiece el código) Integración de funcionalidades antes de pasar a `main`. |
+
+### Ramas de trabajo
+
+Formato: `tipo/descripcion-corta` (en minúsculas, sin acentos, palabras separadas con guiones).
+
+| Prefijo | Para qué | Ejemplo |
+|---|---|---|
+| `docs/` | Documentación | `docs/readme-instalacion` |
+| `feature/` | Funcionalidad nueva | `feature/monitoreo-tiempo-real` |
+| `fix/` | Corregir un error | `fix/folio-duplicado` |
+| `chore/` | Mantenimiento, configuración | `chore/gitignore-android` |
+| `test/` | Pruebas | `test/evaluador-prueba` |
+
+Si la rama corresponde a una historia de usuario, se puede incluir su ID: `feature/sck-hu-0004-monitoreo`.
+
+## 3. Mensajes de commit
+
+Usamos el formato **Conventional Commits**:
+
+```
+tipo: descripción corta en minúsculas y en presente
+```
+
+| Tipo | Cuándo usarlo |
+|---|---|
+| `docs` | Cambios en documentación (README, docs/, comentarios) |
+| `feat` | Nueva funcionalidad |
+| `fix` | Corrección de un error |
+| `chore` | Configuración o mantenimiento que no cambia el funcionamiento |
+| `style` | Formato (espacios, sangrías), sin cambiar la lógica |
+| `refactor` | Reorganizar código sin cambiar lo que hace |
+| `test` | Agregar o corregir pruebas |
+
+**Ejemplos correctos:**
+
+```
+docs: agrega descripción del proyecto al README
+docs: documenta requisitos no funcionales
+feat: muestra listado de sensores por categoría (SCK-HU-0002)
+fix: evita guardar revisión sin folio
+chore: agrega .gitignore para Android Studio
+```
+
+**Ejemplos que hay que evitar:**
+
+```
+cambios
+ya quedó
+asdf
+subo cosas
+```
+
+**Recomendaciones:**
+
+- Un commit = un cambio. No mezcles documentación con código en el mismo commit.
+- La descripción debe tener menos de 72 caracteres.
+- Escribe en español, igual que el resto del proyecto.
+
+## 4. Merge Requests
+
+1. Crea tu rama desde `main` (o `develop`, cuando exista).
+2. Haz tus commits.
+3. Abre un MR hacia `main` con:
+   - **Título:** igual que el commit principal (ej. `docs: agrega guía de colaboración`).
+   - **Descripción:** qué cambiaste y por qué. Si aplica, la historia de usuario o el requisito (`RF-05`, `SCK-HU-0005`).
+4. Asigna a **al menos un compañero** como revisor.
+5. El revisor aprueba o deja comentarios. Solo después se hace el merge.
+6. Borra la rama después del merge.
+
+## 5. Qué NO se sube al repositorio
+
+- Contraseñas, tokens o claves de Supabase (en especial la *service role key*).
+- Archivos `.env` o `local.properties`.
+- Carpetas generadas como `build/`, `.gradle/`, `.idea/` o `node_modules/`.
+- Archivos personales o temporales.
+
+## 6. Documentación
+
+- La documentación va en `docs/` y se escribe en Markdown (`.md`).
+- Las decisiones técnicas importantes se registran en [`docs/decisiones.md`](docs/decisiones.md).
+- Las notas de reuniones van en `docs/reuniones/`, con nombre `AAAA-MM-DD.md` y siguiendo la [plantilla](docs/reuniones/plantilla.md).
+- Los entregables oficiales (PDF, Excel) van en `docs/entregables/`.
+
+## 7. Dudas
+
+Si no estás seguro de un cambio, pregúntale al equipo antes de hacer el merge.
