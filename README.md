@@ -10,7 +10,7 @@ Tiene tres partes:
 | **Servicios centrales (Supabase)** | — | Recibir, validar y guardar las revisiones en un historial central. |
 | **Plataforma web** | Administrador | Consultar el historial, comparar revisiones, editar observaciones y generar reportes PDF. |
 
-> **Estado del proyecto:** fase de análisis y diseño. Los requisitos y la arquitectura ya están documentados en [`docs/`](docs/README.md); la implementación todavía no ha comenzado.
+> **Estado del proyecto:** en desarrollo. Los requisitos y la arquitectura están documentados en [`docs/`](docs/README.md). La app móvil ya tiene sus primeros módulos (Sensores y Diagnóstico).
 
 ---
 
@@ -42,7 +42,13 @@ La lista completa está en [docs/requisitos.md](docs/requisitos.md) y [docs/hist
 ## Estructura del repositorio
 
 ```
-sensorcheck/
+SensorCheck/
+├── app/                   ← código de la aplicación móvil Android (Kotlin)
+├── gradle/                ← configuración de Gradle
+├── build.gradle.kts       ← configuración de compilación del proyecto
+├── settings.gradle.kts
+├── gradle.properties
+├── gradlew / gradlew.bat  ← scripts para compilar sin instalar Gradle
 ├── README.md              ← este archivo
 ├── CONTRIBUTING.md        ← reglas para colaborar (ramas, commits, merge requests)
 └── docs/
@@ -55,15 +61,13 @@ sensorcheck/
     └── entregables/       ← PDF y Excel originales entregados en la materia
 ```
 
-Las carpetas del código (`app-movil/`, `web/`, etc.) se agregarán cuando empiece la implementación.
+La plataforma web se agregará más adelante.
 
 ---
 
 ## Instalación y uso
 
-> ⚠️ Esta sección se completará cuando exista código. Por ahora solo se indican los requisitos previstos.
-
-**Requisitos previstos para desarrollar:**
+**Requisitos para desarrollar:**
 
 - Android Studio (versión estable más reciente) con soporte para Kotlin.
 - Un teléfono Android físico para probar los sensores (el emulador no tiene todos los sensores reales).
@@ -74,14 +78,22 @@ Las carpetas del código (`app-movil/`, `web/`, etc.) se agregarán cuando empie
 
 ```bash
 git clone <URL-del-repositorio-en-GitLab>
-cd sensorcheck
+cd SensorCheck
 ```
+
+**Abrir y ejecutar la app:**
+
+1. En Android Studio elige **File → Open** y selecciona la carpeta `SensorCheck`.
+2. Espera a que Gradle termine de sincronizar.
+3. Conecta un teléfono Android con la *depuración USB* activada.
+4. Pulsa **Run ▶** y elige tu teléfono.
 
 ---
 
 ## Equipo
 
 **Instituto Tecnológico Superior de Atlixco** — Ingeniería en Sistemas Computacionales
+
 
 | Integrante |
 |---|
