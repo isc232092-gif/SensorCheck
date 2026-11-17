@@ -1,4 +1,4 @@
-# Guía para colaborar en SensorCheck
+# Guíapara colaborar en SensorCheck
 
 Estas reglas sirven para que todo el equipo trabaje de la misma forma y no se rompa nada en la rama principal.
 
@@ -87,7 +87,8 @@ subo cosas
 
 - Contraseñas, tokens o claves de Supabase (en especial la *service role key*).
 - Archivos `.env` o `local.properties`.
-- Carpetas generadas como `build/`, `.gradle/`, `.idea/` o `node_modules/`.
+- Carpetas generadas como `build/`, `.gradle/` o `node_modules/`.
+- La carpeta `.idea/` (configuración personal de Android Studio) ya está en el repositorio. Antes de quitarla o modificarla, coméntenlo como equipo.
 - Archivos personales o temporales.
 
 ## 6. Documentación
