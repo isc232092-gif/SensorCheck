@@ -1,0 +1,328 @@
+# Historias de usuario
+
+Fuente: `3.2_Reporte_practica3-SensorCheck.xlsx`. En todas las historias el rol es **técnico de reparación de dispositivos móviles**.
+
+## Resumen
+
+| ID | Requisito | Nombre | Escenarios |
+|---|---|---|---|
+| [SCK-HU-0001](#sck-hu-0001) | RF-01 | Detectar y actualizar sensores | 4 |
+| [SCK-HU-0002](#sck-hu-0002) | RF-02 | Listar y seleccionar sensores | 3 |
+| [SCK-HU-0003](#sck-hu-0003) | RF-03 | Consultar información del sensor | 3 |
+| [SCK-HU-0004](#sck-hu-0004) | RF-04 | Monitorear valores en tiempo real | 4 |
+| [SCK-HU-0005](#sck-hu-0005) | RF-05 | Seleccionar y ejecutar pruebas | 4 |
+| [SCK-HU-0006](#sck-hu-0006) | RF-06 | Clasificar y mostrar resultados | 4 |
+| [SCK-HU-0007](#sck-hu-0007) | RF-07 | Identificar el dispositivo | 3 |
+| [SCK-HU-0008](#sck-hu-0008) | RF-08 | Explicar los resultados | 3 |
+| [SCK-HU-0009](#sck-hu-0009) | RF-09 | Registrar e identificar clientes | 3 |
+| [SCK-HU-0010](#sck-hu-0010) | RF-10 | Registrar revisiones y resultados | 3 |
+| [SCK-HU-0011](#sck-hu-0011) | RF-11 | Mostrar el resumen del diagnóstico | 3 |
+| [SCK-HU-0012](#sck-hu-0012) | RF-12 | Enviar revisiones y gestionar pendientes | 4 |
+| [SCK-HU-0013](#sck-hu-0013) | RF-13 | Recibir y validar revisiones | 3 |
+| [SCK-HU-0014](#sck-hu-0014) | RF-14 | Almacenar el historial central | 3 |
+| [SCK-HU-0015](#sck-hu-0015) | RF-15 | Buscar dispositivos y filtrar revisiones | 3 |
+| [SCK-HU-0016](#sck-hu-0016) | RF-16 | Consultar historial y detalle de revisiones | 3 |
+| [SCK-HU-0017](#sck-hu-0017) | RF-17 | Comparar diagnósticos | 3 |
+| [SCK-HU-0018](#sck-hu-0018) | RF-18 | Editar observaciones | 3 |
+| [SCK-HU-0019](#sck-hu-0019) | RF-19 | Registrar aceptación del cliente | 3 |
+| [SCK-HU-0020](#sck-hu-0020) | RF-20 | Generar reportes | 3 |
+| [SCK-HU-0021](#sck-hu-0021) | RF-21 | Recuperar un dispositivo registrado | 3 |
+
+---
+
+## SCK-HU-0001
+
+**RF-01 · Detectar y actualizar sensores**
+
+> Como un técnico de reparación de dispositivos móviles, necesita detectar automáticamente los sensores del dispositivo, conocer su tipo y disponibilidad, y actualizar el listado cuando lo requiera, con la finalidad de identificar con qué sensores cuenta el teléfono y cuáles puede evaluar.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Dispositivo con sensores detectados | En caso que el dispositivo cuenta con al menos un sensor | cuando la aplicación termina de buscar los sensores del dispositivo | el sistema muestra cada sensor detectado con su tipo y su estado de disponibilidad |
+| 2 | Dispositivo sin sensores detectados | En caso que el dispositivo no reporta ningún sensor | cuando la aplicación finaliza la búsqueda sin encontrar sensores | el sistema muestra el mensaje "No se detectaron sensores en este dispositivo" |
+| 3 | Actualización del listado | En caso que el listado de sensores ya se encuentra en pantalla | cuando el técnico solicita actualizar el listado | el sistema vuelve a detectar los sensores y muestra el listado con su estado actual |
+| 4 | Modelo sin un sensor habitual | En caso que el modelo del teléfono no incluye un sensor habitual | cuando se muestra el listado de sensores | el sistema no presenta ese sensor como disponible y la aplicación continúa funcionando con normalidad |
+
+---
+
+## SCK-HU-0002
+
+**RF-02 · Listar y seleccionar sensores**
+
+> Como un técnico de reparación de dispositivos móviles, necesita ver los sensores organizados por categoría y seleccionar uno de ellos, con la finalidad de consultar su información, monitorearlo o evaluarlo.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Sensores agrupados por categoría | En caso que el dispositivo cuenta con sensores de distintas categorías | cuando se abre el listado de sensores | el sistema muestra los sensores organizados por categoría |
+| 2 | Selección de un sensor | En caso que el listado de sensores se encuentra en pantalla | cuando el técnico selecciona un sensor del listado | el sistema deja el sensor seleccionado y habilita sus opciones de consulta, monitoreo y prueba |
+| 3 | Intento de prueba sobre sensor no disponible | En caso que un sensor aparece marcado como no disponible | cuando el técnico presiona el control de iniciar prueba sobre ese sensor | el sistema cancela el inicio de la prueba y notifica que el sensor no puede probarse en este momento |
+
+---
+
+## SCK-HU-0003
+
+**RF-03 · Consultar información del sensor**
+
+> Como un técnico de reparación de dispositivos móviles, necesita consultar las características generales y técnicas del sensor seleccionado, como su función, funcionamiento, fabricante, tipo, unidad de medida, resolución y rango de operación, con la finalidad de comprender su propósito y sus capacidades antes de evaluarlo.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Información completa disponible | En caso que el dispositivo reporta toda la información del sensor seleccionado | cuando se abre la pantalla de información del sensor | el sistema muestra nombre, fabricante, función, funcionamiento, tipo, unidad de medida, resolución y rango de operación |
+| 2 | Dato técnico no disponible | En caso que el dispositivo no reporta alguno de los datos técnicos del sensor | cuando la pantalla de información intenta mostrar ese dato | el sistema muestra "No disponible" en el campo correspondiente y presenta correctamente el resto de la información |
+| 3 | Sensor sin descripción registrada | En caso que el tipo de sensor no cuenta con descripción de función o funcionamiento en el catálogo interno | cuando la pantalla de información busca la descripción del tipo de sensor | el sistema muestra "Función no documentada" o "Funcionamiento no documentado" según corresponda |
+
+---
+
+## SCK-HU-0004
+
+**RF-04 · Monitorear valores en tiempo real**
+
+> Como un técnico de reparación de dispositivos móviles, necesita ver en tiempo real los valores que genera el sensor seleccionado, e iniciar y detener el monitoreo, con la finalidad de verificar de forma visual si el sensor responde a los estímulos.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Inicio del monitoreo | En caso que el sensor seleccionado está disponible | cuando el técnico inicia el monitoreo | el sistema muestra y actualiza continuamente los valores reportados por el sensor |
+| 2 | Fin del monitoreo | En caso que el monitoreo se encuentra en curso | cuando el técnico detiene el monitoreo | el sistema deja de actualizar los valores en pantalla |
+| 3 | Sensor con distinta cantidad de valores | En caso que el sensor reporta una cantidad de valores que depende de su tipo | cuando el sensor reporta una nueva lectura | el sistema muestra todos los valores que reporta el sensor, sin asumir una estructura fija |
+| 4 | Sensor sin nuevas lecturas | En caso que el sensor deja de emitir datos durante el monitoreo | cuando transcurre el tiempo de espera sin recibir una nueva lectura | el sistema muestra el mensaje "Sin lectura disponible" |
+
+---
+
+## SCK-HU-0005
+
+**RF-05 · Seleccionar y ejecutar pruebas**
+
+> Como un técnico de reparación de dispositivos móviles, necesita elegir entre un diagnóstico completo o pruebas individuales, y ser guiado para realizar cada prueba, con la finalidad de evaluar el funcionamiento de los sensores de forma ordenada.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Diagnóstico completo | En caso que el dispositivo cuenta con sensores detectados | cuando el técnico elige el diagnóstico completo | el sistema guía una por una las pruebas aplicables al modelo del teléfono |
+| 2 | Prueba individual | En caso que el técnico tiene un sensor seleccionado | cuando el técnico elige la prueba individual | el sistema ejecuta únicamente la prueba del sensor elegido |
+| 3 | Omisión de una prueba | En caso que un diagnóstico completo se encuentra en curso | cuando el técnico decide omitir una prueba | el sistema continúa con la siguiente prueba y deja la omitida registrada como "No ejecutada" |
+| 4 | Finalización manual de la prueba | En caso que una prueba funcional se encuentra en curso | cuando el técnico presiona el control de finalizar prueba | el sistema detiene la captura de datos y libera los recursos utilizados |
+
+---
+
+## SCK-HU-0006
+
+**RF-06 · Clasificar y mostrar resultados**
+
+> Como un técnico de reparación de dispositivos móviles, necesita que el sistema clasifique el resultado de cada prueba y se lo muestre como respuesta correcta, sin respuesta, inconcluso o no ejecutada, con la finalidad de conocer de un vistazo el estado de cada sensor evaluado.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Prueba con respuesta correcta | En caso que el sensor recibe el estímulo esperado durante la prueba | cuando finaliza la captura de lecturas y el sensor respondió al estímulo esperado | el sistema clasifica el resultado como "Respuesta correcta" y lo muestra al técnico |
+| 2 | Prueba sin respuesta | En caso que el sensor no genera ninguna lectura durante el tiempo máximo de espera | cuando se agota el tiempo de espera sin recibir ninguna lectura | el sistema clasifica el resultado como "Sin respuesta" y lo muestra al técnico |
+| 3 | Resultado inconcluso | En caso que las lecturas capturadas son insuficientes o inconsistentes para determinar un resultado claro | cuando finaliza la captura de lecturas y estas resultan insuficientes o inconsistentes | el sistema clasifica el resultado como "Inconcluso" y lo muestra al técnico |
+| 4 | Prueba no ejecutada | En caso que la prueba fue omitida o no se llegó a iniciar | cuando el diagnóstico termina sin que se haya realizado la prueba | el sistema clasifica el resultado como "No ejecutada" y lo muestra al técnico |
+
+---
+
+## SCK-HU-0007
+
+**RF-07 · Identificar el dispositivo**
+
+> Como un técnico de reparación de dispositivos móviles, necesita que el sistema obtenga el fabricante, modelo y versión de Android del teléfono y le asigne un identificador único, con la finalidad de relacionar cada revisión con el dispositivo correcto.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Datos del dispositivo disponibles | En caso que el sistema operativo reporta el fabricante, modelo y versión de Android | cuando el técnico inicia una revisión | el sistema muestra esos datos y asigna al teléfono un identificador único que no depende del IMEI |
+| 2 | Dato del dispositivo no disponible | En caso que el sistema operativo no reporta alguno de esos datos | cuando la aplicación intenta mostrar el dato faltante | el sistema muestra "No disponible" en el campo correspondiente y permite continuar con la revisión |
+| 3 | Teléfono revisado anteriormente | En caso que el teléfono ya fue revisado antes | cuando el técnico inicia una segunda revisión del mismo teléfono | el sistema conserva el mismo identificador y no crea un dispositivo nuevo |
+
+---
+
+## SCK-HU-0008
+
+**RF-08 · Explicar los resultados**
+
+> Como un técnico de reparación de dispositivos móviles, necesita que el sistema explique qué se evaluó en cada prueba, qué respuesta se obtuvo y cuáles son las limitaciones de la prueba, con la finalidad de interpretar correctamente cada resultado y poder comunicarlo al cliente.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Explicación de un resultado | En caso que una prueba ha finalizado | cuando el técnico abre la explicación del resultado | el sistema indica qué se evaluó, qué respuesta se obtuvo y cuáles son las limitaciones de la prueba |
+| 2 | Explicación de un resultado inconcluso | En caso que el resultado de la prueba es "Inconcluso" | cuando el técnico consulta la explicación de ese resultado | el sistema indica que las lecturas fueron insuficientes o inconsistentes y que la prueba puede repetirse |
+| 3 | Explicación de una prueba no ejecutada | En caso que el resultado de la prueba es "No ejecutada" | cuando el técnico consulta la explicación de esa prueba | el sistema indica que la prueba no se realizó y que por eso no hay una respuesta que evaluar |
+
+---
+
+## SCK-HU-0009
+
+**RF-09 · Registrar e identificar clientes**
+
+> Como un técnico de reparación de dispositivos móviles, necesita registrar un cliente nuevo o seleccionar uno existente para relacionarlo con sus dispositivos, con la finalidad de saber a quién pertenece cada teléfono revisado.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Registro de un cliente nuevo | En caso que el cliente no se encuentra registrado | cuando el técnico captura los datos del cliente y los guarda | el sistema registra al cliente y lo deja disponible para seleccionarlo en la revisión |
+| 2 | Selección de un cliente existente | En caso que el cliente ya se encuentra registrado | cuando el técnico busca al cliente y lo selecciona | el sistema lo relaciona con la revisión y su dispositivo, sin crear un registro nuevo |
+| 3 | Datos obligatorios vacíos | En caso que el técnico deja vacío un dato obligatorio del cliente | cuando el técnico intenta guardar el registro | el sistema no guarda al cliente e indica qué dato falta |
+
+---
+
+## SCK-HU-0010
+
+**RF-10 · Registrar revisiones y resultados**
+
+> Como un técnico de reparación de dispositivos móviles, necesita registrar en cada revisión el folio, cliente, dispositivo, técnico, fecha, pruebas realizadas, resultados y observaciones, con la finalidad de conservar un registro completo de lo que se evaluó en cada teléfono.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Revisión completa | En caso que el cliente y el dispositivo están identificados y las pruebas ya se realizaron | cuando el técnico captura el folio y las observaciones y guarda la revisión | el sistema conserva folio, cliente, dispositivo, técnico, fecha y hora, pruebas, resultados y observaciones |
+| 2 | Revisión sin observaciones | En caso que el técnico no escribe observaciones | cuando el técnico guarda la revisión sin ellas | el sistema guarda la revisión con el campo de observaciones vacío |
+| 3 | Revisión sin folio | En caso que el técnico no captura el folio | cuando el técnico intenta guardar la revisión | el sistema no guarda la revisión e indica que el folio es obligatorio |
+
+---
+
+## SCK-HU-0011
+
+**RF-11 · Mostrar el resumen del diagnóstico**
+
+> Como un técnico de reparación de dispositivos móviles, necesita ver los datos y resultados de la revisión antes de enviarla, con la finalidad de verificar que la información sea correcta antes de enviarla.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Resumen de una revisión registrada | En caso que la revisión ya fue registrada | cuando el técnico abre el resumen del diagnóstico | el sistema muestra los datos del dispositivo, el cliente, el folio y el resultado de cada prueba |
+| 2 | Resumen con pruebas no ejecutadas | En caso que alguna prueba quedó como "No ejecutada" | cuando el resumen presenta los resultados de la revisión | el sistema muestra esa prueba como "No ejecutada" junto con el resto de los resultados |
+| 3 | Envío desde el resumen | En caso que el técnico revisó el resumen y está conforme | cuando el técnico confirma el envío desde el resumen | el sistema inicia el envío de la revisión a la nube |
+
+---
+
+## SCK-HU-0012
+
+**RF-12 · Enviar revisiones y gestionar pendientes**
+
+> Como un técnico de reparación de dispositivos móviles, necesita enviar las revisiones a la nube y conservar los envíos pendientes para reintentarlos, con la finalidad de que ninguna revisión se pierda aunque no haya conexión.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Envío con conexión | En caso que la revisión está lista y hay conexión disponible | cuando el técnico envía la revisión | el sistema confirma que el envío fue correcto y la revisión queda en la nube |
+| 2 | Envío sin conexión | En caso que la revisión está lista y no hay conexión | cuando el técnico intenta enviar la revisión | el sistema informa que no hubo conexión y deja la revisión como pendiente |
+| 3 | Reintento de un envío pendiente | En caso que existe una revisión pendiente y la conexión se restableció | cuando el técnico reintenta el envío | el sistema envía la revisión, confirma el envío y la revisión deja de estar pendiente |
+| 4 | Revisión rechazada por el servicio | En caso que el servicio en la nube rechaza la revisión enviada | cuando la aplicación recibe el rechazo | el sistema informa que el envío falló y conserva la revisión como pendiente |
+
+---
+
+## SCK-HU-0013
+
+**RF-13 · Recibir y validar revisiones**
+
+> Como un técnico de reparación de dispositivos móviles, necesita que el servicio en la nube compruebe los datos de cada revisión que recibe y evite registros duplicados, con la finalidad de que el historial central contenga solo revisiones completas y sin repeticiones.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Revisión con datos completos | En caso que la revisión recibida contiene todos los datos obligatorios | cuando el servicio termina de comprobar los datos | el sistema acepta la revisión para su almacenamiento |
+| 2 | Revisión con datos incompletos | En caso que a la revisión recibida le falta un dato obligatorio | cuando el servicio comprueba los datos recibidos | el sistema rechaza la revisión, no la almacena e informa el error |
+| 3 | Revisión repetida por un reintento | En caso que la revisión ya había sido recibida y almacenada | cuando la aplicación envía de nuevo la misma revisión | el sistema no crea un segundo registro y confirma que la revisión ya existe |
+
+---
+
+## SCK-HU-0014
+
+**RF-14 · Almacenar el historial central**
+
+> Como un técnico de reparación de dispositivos móviles, necesita que el sistema conserve en la base de datos los clientes, dispositivos y sus revisiones relacionadas, con la finalidad de contar con un historial centralizado de cada teléfono revisado.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Revisión almacenada | En caso que el servicio aceptó una revisión | cuando el servicio la almacena en la base de datos | el sistema la deja guardada y relacionada con su cliente y su dispositivo |
+| 2 | Varias revisiones de un dispositivo | En caso que el dispositivo ya tiene revisiones almacenadas | cuando el servicio almacena una nueva revisión del mismo dispositivo | el sistema la relaciona con ese dispositivo y conserva las revisiones anteriores |
+| 3 | Cliente con varios dispositivos | En caso que un cliente cuenta con más de un teléfono registrado | cuando el servicio almacena las revisiones de esos teléfonos | el sistema asocia cada revisión a su dispositivo y todos los dispositivos al mismo cliente |
+
+---
+
+## SCK-HU-0015
+
+**RF-15 · Buscar dispositivos y filtrar revisiones**
+
+> Como un técnico de reparación de dispositivos móviles, necesita buscar dispositivos por cliente, folio, fabricante o modelo, y filtrar las revisiones en la aplicación web, con la finalidad de localizar rápidamente la revisión de un teléfono.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Búsqueda con coincidencias | En caso que el historial cuenta con registros que coinciden con lo buscado | cuando el técnico busca por cliente, folio, fabricante o modelo | el sistema muestra únicamente los dispositivos que coinciden con la búsqueda |
+| 2 | Búsqueda sin coincidencias | En caso que ningún registro coincide con lo buscado | cuando el técnico busca un folio que no existe | el sistema muestra el mensaje "No se encontraron resultados" y la aplicación continúa funcionando |
+| 3 | Filtro de revisiones | En caso que el historial cuenta con varias revisiones | cuando el técnico aplica un filtro por fecha o por resultado general | el sistema muestra únicamente las revisiones que cumplen el filtro |
+
+---
+
+## SCK-HU-0016
+
+**RF-16 · Consultar historial y detalle de revisiones**
+
+> Como un técnico de reparación de dispositivos móviles, necesita consultar en la aplicación web el historial de un teléfono y el detalle de cada una de sus revisiones, con la finalidad de conocer qué se evaluó en cada revisión y con qué resultado.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Historial de un dispositivo | En caso que el dispositivo cuenta con varias revisiones | cuando el técnico selecciona el dispositivo | el sistema muestra todas las revisiones realizadas a ese teléfono |
+| 2 | Detalle de una revisión | En caso que el técnico se encuentra en el historial de un dispositivo | cuando el técnico abre una de las revisiones | el sistema muestra el folio, el cliente, la fecha, las observaciones y los sensores con sus resultados |
+| 3 | Sensor sin dato técnico en el detalle | En caso que un sensor de la revisión no reportó algún dato técnico | cuando el detalle de la revisión presenta ese sensor | el sistema muestra "No disponible" en el dato faltante y el resto del detalle se muestra correctamente |
+
+---
+
+## SCK-HU-0017
+
+**RF-17 · Comparar diagnósticos**
+
+> Como un técnico de reparación de dispositivos móviles, necesita comparar los resultados de dos revisiones del mismo dispositivo, con la finalidad de detectar cambios en el funcionamiento de los sensores entre una revisión y otra.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Comparación de dos revisiones | En caso que el dispositivo cuenta con al menos dos revisiones | cuando el técnico selecciona dos revisiones y solicita compararlas | el sistema muestra los resultados lado a lado y distingue las diferencias |
+| 2 | Dispositivo con una sola revisión | En caso que el dispositivo cuenta con una única revisión | cuando el técnico intenta iniciar una comparación | el sistema informa que se necesitan al menos dos revisiones |
+| 3 | Revisiones de dispositivos distintos | En caso que las revisiones seleccionadas pertenecen a teléfonos diferentes | cuando el técnico intenta comparar una revisión de cada teléfono | el sistema no permite la comparación e indica que las revisiones deben ser del mismo dispositivo |
+
+---
+
+## SCK-HU-0018
+
+**RF-18 · Editar observaciones**
+
+> Como un técnico de reparación de dispositivos móviles, necesita modificar las observaciones de una revisión en la aplicación web y que se conserve el registro del cambio, con la finalidad de corregir o complementar las observaciones sin perder lo que se había anotado.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Edición de observaciones | En caso que el técnico consulta una revisión en la aplicación web | cuando el técnico modifica las observaciones y guarda | el sistema actualiza las observaciones y conserva la fecha del cambio y el valor anterior |
+| 2 | Cancelación de la edición | En caso que el técnico está editando las observaciones | cuando el técnico cancela la edición | el sistema conserva las observaciones sin cambios |
+| 3 | Resultados de las pruebas sin cambios | En caso que el técnico edita las observaciones de una revisión | cuando el sistema guarda la edición | el sistema no altera los resultados de las pruebas ni los demás datos de la revisión |
+
+---
+
+## SCK-HU-0019
+
+**RF-19 · Registrar aceptación del cliente**
+
+> Como un técnico de reparación de dispositivos móviles, necesita registrar si el cliente acepta los resultados que se le presentaron, con la finalidad de dejar constancia de que el cliente conoció el resultado del diagnóstico.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Cliente acepta los resultados | En caso que los resultados ya fueron presentados al cliente | cuando el técnico registra que el cliente acepta | el sistema guarda la aceptación asociada a la revisión |
+| 2 | Cliente no acepta los resultados | En caso que los resultados ya fueron presentados al cliente | cuando el técnico registra que el cliente no acepta | el sistema guarda esa decisión asociada a la revisión |
+| 3 | Resultados de las pruebas sin cambios | En caso que el técnico registra la decisión del cliente | cuando el sistema guarda esa decisión | el sistema no modifica los resultados de las pruebas |
+
+---
+
+## SCK-HU-0020
+
+**RF-20 · Generar reportes**
+
+> Como un técnico de reparación de dispositivos móviles, necesita generar el reporte de una revisión o del historial de un dispositivo en la aplicación web y descargarlo, con la finalidad de entregar al cliente un documento con los resultados del diagnóstico.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Reporte de una revisión | En caso que la revisión se encuentra almacenada | cuando el técnico genera el reporte y lo descarga | el sistema genera un PDF con los datos y resultados de la revisión |
+| 2 | Reporte del historial de un dispositivo | En caso que el dispositivo cuenta con varias revisiones | cuando el técnico genera el reporte del historial | el sistema genera un reporte que incluye todas las revisiones del dispositivo |
+| 3 | Reporte con datos no disponibles | En caso que algún dato técnico de la revisión no estuvo disponible | cuando el sistema incluye ese dato en el reporte | el sistema muestra "No disponible" en el dato faltante |
+
+---
+
+## SCK-HU-0021
+
+**RF-21 · Recuperar un dispositivo registrado**
+
+> Como un técnico de reparación de dispositivos móviles, necesita recuperar el registro de un teléfono ya registrado después de reinstalar la aplicación y continuar con su historial, con la finalidad de no duplicar dispositivos ni perder el historial de un teléfono ya revisado.
+
+| # | Escenario | Dado | Cuando | Entonces |
+|---|---|---|---|---|
+| 1 | Recuperación tras reinstalar | En caso que el dispositivo ya estaba registrado y la aplicación fue reinstalada | cuando el técnico solicita recuperar el dispositivo | el sistema recupera su registro y permite continuar con su historial |
+| 2 | Identificador inexistente | En caso que el técnico ingresa un identificador que no corresponde a ningún dispositivo | cuando el sistema busca ese identificador | el sistema informa que no existe un dispositivo con ese identificador y no crea ningún registro |
+| 3 | Recuperación sin conexión | En caso que no hay conexión al intentar recuperar el dispositivo | cuando el técnico solicita recuperarlo | el sistema informa que se necesita conexión para recuperar el dispositivo |
