@@ -1,0 +1,132 @@
+# Arquitectura de SensorCheck
+
+Resumen del **Documento de Arquitectura de Software (DAS)** y del **Modelo C4**. Los documentos completos están en [`entregables/`](entregables/).
+
+> Este documento describe el diseño que guiará la implementación. No significa que las funciones ya estén construidas.
+
+## 1. Estilo arquitectónico
+
+SensorCheck sigue un estilo **cliente-servidor** con una **aplicación móvil organizada en capas**.
+
+- El **teléfono** contiene toda la lógica de diagnóstico y puede trabajar **sin internet**.
+- El **servidor en la nube** (Supabase) solo recibe, valida y guarda las revisiones, y atiende las consultas de la plataforma web.
+- Así el taller puede seguir diagnosticando aunque falle la conexión.
+
+## 2. Modelo C4
+
+### Nivel 1: Contexto
+
+```mermaid
+flowchart LR
+    T["👤 Técnico<br/>Realiza revisiones de teléfonos"]
+    A["👤 Administrador<br/>Gestiona el historial del taller"]
+    D["👤 Dueño del teléfono<br/>Consulta resultados y autoriza permisos"]
+    S["<b>SensorCheck</b><br/>Diagnóstico de sensores y<br/>registro de revisiones técnicas"]
+    AND["Android<br/>[Sistema externo]<br/>Sensores y permisos"]
+    AUTH["Supabase Auth<br/>[Sistema externo]<br/>Autenticación administrativa"]
+
+    T -- "Ejecuta pruebas y registra revisiones" --> S
+    A -- "Consulta historial y actualiza observaciones" --> S
+    D -- "Consulta resultados y autoriza permisos" --> S
+    S -- "Obtiene lecturas y solicita permisos" --> AND
+    S -- "Solicita autenticación del administrador" --> AUTH
+```
+
+### Nivel 2: Contenedores
+
+```mermaid
+flowchart TB
+    T["👤 Técnico"]
+    D["👤 Dueño del teléfono"]
+    A["👤 Administrador"]
+
+    subgraph SC["SensorCheck"]
+        APP["Aplicación móvil<br/>[Kotlin / Android]<br/>Diagnóstico local y registro de revisiones"]
+        WEB["Plataforma web<br/>[HTML / CSS / JavaScript]<br/>Consulta y administración del historial"]
+        LOCAL[("Base local<br/>[SQLite / Room]<br/>Revisiones con estado de sincronización")]
+        API["API central<br/>[Supabase]<br/>Valida revisiones y atiende consultas"]
+        DB[("Historial central<br/>[PostgreSQL]<br/>Clientes, dispositivos, revisiones<br/>y cambios de observaciones")]
+    end
+
+    AND["Android<br/>[Sistema externo]"]
+    AUTH["Supabase Auth<br/>[Sistema externo]"]
+
+    T -- "Ejecuta diagnóstico" --> APP
+    D -- "Consulta resultados y autoriza permisos" --> APP
+    A -- "Administra revisiones" --> WEB
+    APP -- "Guarda y consulta" --> LOCAL
+    APP -- "Envía pendientes [HTTPS/JSON]" --> API
+    APP -- "Consulta sensores [API Android]" --> AND
+    WEB -- "Consulta y actualiza [HTTPS/JSON]" --> API
+    WEB -- "Inicia sesión [HTTPS]" --> AUTH
+    API -- "Lee y escribe" --> DB
+    API -- "Valida sesión web" --> AUTH
+```
+
+## 3. Restricciones que dan forma a la arquitectura
+
+| Aspecto | Decisión |
+|---|---|
+| Operación sin conexión | Toda la lógica de pruebas está en el teléfono; las revisiones se guardan primero en una base local. |
+| Sin acceso root | Solo se usan API públicas de Android. Lo que el sistema o el fabricante restrinja se marca como *No ejecutada*. |
+| Variedad de dispositivos | La app pregunta a Android qué sensores existen antes de usarlos. |
+| Permisos mínimos | Cada permiso se pide solo cuando la prueba lo necesita; si se niega, la prueba se omite y el diagnóstico sigue. |
+| Identificación sin IMEI | El teléfono se identifica con un UUID y un identificador de registro propio. |
+| Seguridad | Todo por HTTPS. La app móvil no pide inicio de sesión; la web sí, solo para el administrador. Las claves privadas nunca van en la app. |
+| Integridad | Reenviar una revisión con el mismo UUID no crea un duplicado. Los cambios de observaciones guardan el texto anterior y su fecha. |
+| Mantenibilidad | Interfaz, lógica, sensores, persistencia y comunicación están separados. |
+| Idioma | Mensajes, instrucciones y resultados en español. |
+
+## 4. Vista lógica: paquetes de la app móvil
+
+| Paquete | Responsabilidad | Clases principales |
+|---|---|---|
+| **Sensores** | Enumerar sensores y controlar la escucha de lecturas | `FuenteSensores`, `AdaptadorSensoresAndroid`, `InfoSensor`, `CatalogoDescripciones` |
+| **Monitoreo** | Recibir lecturas y mostrarlas en tiempo real | `ControladorMonitoreo`, `MonitorSensor`, `Lectura`, `VistaMonitoreo` |
+| **Diagnóstico** | Ejecutar pruebas y clasificar resultados | `Diagnostico`, `ControladorDiagnostico`, `EvaluadorPrueba`, `CriterioPrueba`, `ResultadoPrueba` |
+| **Revisiones** | Registrar cada atención y guardarla localmente | `Revision`, `Cliente`, `Dispositivo`, `RepositorioRevision`, `RepositorioRevisionLocal` |
+| **Sincronización** | Enviar revisiones pendientes a la nube | `TrabajoSincronizacion`, `ServicioSincronizacionRemota`, `RevisionDTO`, `ClienteApi` |
+
+**Estados de un resultado de prueba:** `RESPUESTA_CORRECTA`, `SIN_RESPUESTA`, `INCONCLUSA`, `NO_EJECUTADA`.
+La falta de un sensor o un permiso negado es una causa de *no ejecución*, no una falla física.
+
+## 5. Capas de implementación (app móvil)
+
+```mermaid
+flowchart TB
+    P["<b>Presentación</b><br/>Inventario, ficha del sensor, monitoreo,<br/>instrucciones, resultados, formulario de revisión"]
+    L["<b>Lógica de aplicación</b><br/>Controladores de sensores, monitoreo, diagnóstico,<br/>evaluación, revisiones y sincronización"]
+    DI["<b>Datos e integración</b><br/>SensorManager · Room/SQLite · WorkManager · Retrofit"]
+    P --> L --> DI
+```
+
+## 6. Despliegue
+
+| Nodo | Qué se ejecuta ahí |
+|---|---|
+| Teléfono Android | Interfaz, lectura de sensores, evaluación local, Room y sincronización |
+| Supabase | Validación de solicitudes, autenticación del administrador y PostgreSQL |
+| Equipo del administrador | Navegador con la plataforma web |
+
+No se necesita instalar un servidor propio en el taller.
+
+## 7. Atributos de calidad
+
+| Atributo | Cómo lo atiende la arquitectura |
+|---|---|
+| Disponibilidad | El diagnóstico funciona sin internet; la sincronización espera a que haya conexión. |
+| Fiabilidad | Se guarda localmente antes de enviar; los reintentos usan el mismo UUID y el servidor descarta duplicados. |
+| Seguridad | HTTPS, web solo para administrador autenticado, claves privadas fuera de la app, sin IMEI. |
+| Mantenibilidad | Capas independientes e interfaces; agregar una prueba = crear una nueva estrategia de evaluación. |
+| Portabilidad | Se adapta a los sensores de cada modelo; la web funciona en los navegadores principales. |
+| Usabilidad | Mensajes en español, resultados explicados y avisos claros cuando algo no está disponible. |
+
+## 8. Pendientes de definir
+
+Puntos que el DAS deja abiertos:
+
+- Cómo corregir una revisión rechazada por la validación o con conflicto en la nube.
+- La regla para reconocer un teléfono después de reinstalar la app (el UUID guardado solo en el teléfono no basta).
+- La política de autorización para recibir revisiones desde la app móvil, que no tiene inicio de sesión.
+- El formato exacto del reporte PDF.
+- Estimaciones de volumen (técnicos, dispositivos, revisiones por mes) para elegir el plan de Supabase.

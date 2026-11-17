@@ -1,0 +1,71 @@
+# Requisitos de SensorCheck
+
+Fuente: *Reporte de Práctica 3: Atributos funcionales y de calidad* (27/10/2026) y la hoja de trazabilidad RF–HU.
+
+## Requisitos funcionales
+
+Organizados en ocho grupos.
+
+### Detección y consulta de sensores
+| ID | Requisito | Historia |
+|---|---|---|
+| RF-01 | Detectar y actualizar sensores | SCK-HU-0001 |
+| RF-02 | Listar y seleccionar sensores | SCK-HU-0002 |
+| RF-03 | Consultar información del sensor | SCK-HU-0003 |
+
+### Monitoreo y pruebas
+| ID | Requisito | Historia |
+|---|---|---|
+| RF-04 | Monitorear valores en tiempo real | SCK-HU-0004 |
+| RF-05 | Seleccionar y ejecutar pruebas | SCK-HU-0005 |
+
+### Evaluación de resultados
+| ID | Requisito | Historia |
+|---|---|---|
+| RF-06 | Clasificar y mostrar resultados | SCK-HU-0006 |
+| RF-08 | Explicar los resultados | SCK-HU-0008 |
+
+### Identificación y registro
+| ID | Requisito | Historia |
+|---|---|---|
+| RF-07 | Identificar el dispositivo | SCK-HU-0007 |
+| RF-09 | Registrar e identificar clientes | SCK-HU-0009 |
+
+### Gestión de revisiones
+| ID | Requisito | Historia |
+|---|---|---|
+| RF-10 | Registrar revisiones y resultados | SCK-HU-0010 |
+| RF-11 | Mostrar el resumen del diagnóstico | SCK-HU-0011 |
+| RF-19 | Registrar aceptación del cliente | SCK-HU-0019 |
+
+### Almacenamiento y sincronización
+| ID | Requisito | Historia |
+|---|---|---|
+| RF-12 | Enviar revisiones y gestionar pendientes | SCK-HU-0012 |
+| RF-13 | Recibir y validar revisiones | SCK-HU-0013 |
+| RF-14 | Almacenar el historial central | SCK-HU-0014 |
+| RF-21 | Recuperar un dispositivo registrado | SCK-HU-0021 |
+
+### Consulta y administración de historiales (web)
+| ID | Requisito | Historia |
+|---|---|---|
+| RF-15 | Buscar dispositivos y filtrar revisiones | SCK-HU-0015 |
+| RF-16 | Consultar historial y detalle de revisiones | SCK-HU-0016 |
+| RF-17 | Comparar diagnósticos | SCK-HU-0017 |
+| RF-18 | Editar observaciones | SCK-HU-0018 |
+
+### Generación de reportes
+| ID | Requisito | Historia |
+|---|---|---|
+| RF-20 | Generar reportes | SCK-HU-0020 |
+
+## Requisitos no funcionales
+
+| Atributo | Requisito |
+|---|---|
+| **Rendimiento** | El sistema deberá mostrar la información de los sensores y los resultados de los diagnósticos de manera rápida, sin bloqueos. El DAS fija que el listado inicial de sensores aparezca en **menos de 3 segundos** (RNF-08). |
+| **Seguridad** | El sistema deberá proteger los datos de clientes y diagnósticos. La página web solo permitirá el acceso al administrador autorizado. |
+| **Fiabilidad** | El sistema deberá funcionar de manera estable, evitando errores y la pérdida de información durante los diagnósticos. |
+| **Disponibilidad** | La app móvil deberá permitir diagnósticos sin conexión a internet. La web estará disponible cuando haya conexión con el servidor. |
+| **Mantenibilidad** | El sistema deberá permitir actualizaciones, correcciones y mejoras sin afectar su funcionamiento general. |
+| **Portabilidad** | La app deberá ser compatible con diferentes dispositivos Android, y la web deberá funcionar en los principales navegadores. |

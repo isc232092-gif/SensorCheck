@@ -1,0 +1,63 @@
+# Decisiones del equipo
+
+Registro de las decisiones técnicas importantes. Cada decisión dice **qué** se decidió, **por qué** y **qué consecuencias** tiene.
+
+Para agregar una nueva, copia la plantilla del final y usa el siguiente número.
+
+| ID | Decisión | Estado | Fecha |
+|---|---|---|---|
+| DEC-001 | Arquitectura cliente-servidor con app móvil por capas | Aceptada | 12/11/2026 |
+| DEC-002 | El diagnóstico funciona sin conexión (offline first) | Aceptada | 12/11/2026 |
+| DEC-003 | Identificar el teléfono con UUID, no con IMEI | Aceptada | 12/11/2026 |
+| DEC-004 | Supabase como servicio en la nube | Aceptada | 12/11/2026 |
+| DEC-005 | Inicio de sesión solo en la plataforma web | Aceptada | 12/11/2026 |
+| DEC-006 | Envío idempotente de revisiones con el mismo UUID | Aceptada | 12/11/2026 |
+| DEC-007 | Cuatro estados para los resultados de prueba | Aceptada | 12/11/2026 |
+
+*Fuente: Documento de Arquitectura de Software (DAS), 12/11/2026.*
+
+---
+
+## DEC-001: Arquitectura cliente-servidor con app móvil por capas
+
+- **Decisión:** La app móvil se divide en presentación, lógica de aplicación y datos/integración. El servidor solo recibe, valida y guarda revisiones.
+- **Motivo:** Separar responsabilidades facilita el mantenimiento y las pruebas, y permite cambiar un mecanismo (por ejemplo la base de datos) sin tocar las pantallas.
+- **Consecuencias:** Las pantallas no consultan la base de datos ni envían revisiones directamente; todo pasa por los controladores.
+
+## DEC-002: El diagnóstico funciona sin conexión
+
+- **Decisión:** Toda la lógica de pruebas vive en el teléfono. Las revisiones se guardan primero en Room (SQLite) y después se sincronizan.
+- **Motivo:** El taller debe poder diagnosticar aunque falle internet.
+- **Consecuencias:** Hace falta un mecanismo de sincronización con reintentos (WorkManager) y un estado de "pendiente" en cada revisión.
+
+## DEC-003: Identificar el teléfono con UUID, no con IMEI
+
+- **Decisión:** Cada dispositivo y cada revisión se identifican con un UUID; las revisiones también tienen un folio legible.
+- **Motivo:** El IMEI es un dato sensible y Android restringe su acceso.
+- **Consecuencias:** Recuperar el expediente después de reinstalar la app requiere una regla de vinculación adicional (pendiente de definir).
+
+## DEC-004: Supabase como servicio en la nube
+
+- **Decisión:** Usar Supabase (PostgreSQL, autenticación y API) para los servicios centrales.
+- **Motivo:** Ofrece base de datos, autenticación y funciones del servidor sin instalar un servidor propio en el taller.
+- **Consecuencias:** Las claves privadas de Supabase nunca deben incluirse en la app ni subirse al repositorio.
+
+## DEC-005: Inicio de sesión solo en la plataforma web
+
+- **Decisión:** La app móvil no pide inicio de sesión; la plataforma web sí, solo para el administrador.
+- **Motivo:** Agilizar el trabajo del técnico en el taller y proteger el acceso al historial.
+- **Consecuencias:** Falta definir cómo autorizar la recepción de revisiones desde la app sin exponer claves ni abrir el historial al público.
+
+## DEC-006: Envío idempotente de revisiones
+
+- **Decisión:** Un reenvío con el mismo UUID no crea un segundo registro. Si el servidor responde "duplicado" con el mismo contenido, la revisión se marca como sincronizada.
+- **Motivo:** Los reintentos automáticos no deben generar revisiones repetidas.
+- **Consecuencias:** Un rechazo de validación o un conflicto **no** se muestra como envío exitoso.
+
+## DEC-007: Cuatro estados para los resultados de prueba
+
+- **Decisión:** `RESPUESTA_CORRECTA`, `SIN_RESPUESTA`, `INCONCLUSA` y `NO_EJECUTADA`.
+- **Motivo:** Distinguir una falla real de una prueba que no pudo hacerse (sensor ausente o permiso negado).
+- **Consecuencias:** La falta de un sensor o un permiso negado se registra como *No ejecutada*, nunca como falla física.
+
+---
