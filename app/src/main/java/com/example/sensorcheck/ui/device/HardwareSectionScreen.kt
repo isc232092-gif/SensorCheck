@@ -5,6 +5,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.sensorcheck.domain.model.CamerasResultado
 import com.example.sensorcheck.domain.model.CpuDisplayInfo
@@ -31,7 +33,13 @@ fun HardwareSectionScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
 
-        PrimaryTabRow(selectedTabIndex = subseccion.ordinal) {
+        // Las pestañas ocupan su propia franja y se dibujan por encima del
+        // contenido; el contenido se recorta a su área para que ni el
+        // desplazamiento ni el efecto de sobredesplazamiento se dibujen debajo.
+        PrimaryTabRow(
+            selectedTabIndex = subseccion.ordinal,
+            modifier = Modifier.zIndex(1f)
+        ) {
             SubseccionHardware.entries.forEach { item ->
                 Tab(
                     selected = subseccion == item,
@@ -47,7 +55,12 @@ fun HardwareSectionScreen(
             }
         }
 
-        Box(modifier = Modifier.weight(1f)) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clipToBounds()
+        ) {
             when (subseccion) {
                 SubseccionHardware.MEMORIA -> HardwareInfoScreen(info = hardware)
                 SubseccionHardware.CPU_PANTALLA -> CpuDisplayScreen(info = cpuPantalla)

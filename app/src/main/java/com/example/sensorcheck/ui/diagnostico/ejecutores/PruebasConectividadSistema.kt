@@ -193,8 +193,8 @@ fun PruebaGps(ctx: ContextoEjecucion) {
     var activado by remember { mutableStateOf(ubicacionActivada(contexto)) }
     var vistos by remember { mutableIntStateOf(0) }
     var enUso by remember { mutableIntStateOf(0) }
-    fun evaluar(reporta: Boolean, posicion: Boolean = false, precision: Float? = null) =
-        ctx.terminar(EvaluadorConectividad.gps(activado, vistos, enUso, posicion, precision, reporta))
+    fun evaluar(reporta: Boolean, posicion: Boolean = false, precision: Float? = null, motivo: String? = null) =
+        ctx.terminar(EvaluadorConectividad.gps(activado, vistos, enUso, posicion, precision, reporta, motivo))
 
     LaunchedEffect(Unit) {
         while (!activado) {
@@ -212,7 +212,7 @@ fun PruebaGps(ctx: ContextoEjecucion) {
                             enUso = maxOf(enUso, e.enUso)
                         }
                         is EventoGps.Posicion -> evaluar(false, posicion = true, precision = e.precisionM.takeIf { it.isFinite() })
-                        is EventoGps.Fallo -> evaluar(false)
+                        is EventoGps.Fallo -> evaluar(false, motivo = e.mensaje)
                     }
                 }
             }

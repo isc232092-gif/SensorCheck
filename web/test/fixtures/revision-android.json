@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "6f1c2b8e-3d4a-4f5b-9c6d-7e8f90a1b2c3",
+  "folio": "SC-20261127-101500-3DEF",
+  "cliente": "Cliente Demostración",
+  "tecnico": "Técnico Uno",
+  "observaciones": "Pantalla con rayón leve",
+  "fecha": 1795688100000,
+  "versionApp": "1.0",
+  "dispositivo": {
+    "id": "abc123def",
+    "fabricante": "Google",
+    "modelo": "Pixel 8",
+    "versionAndroid": "15",
+    "nivelApi": 35
+  },
+  "pruebas": [
+    {
+      "prueba": "MULTITACTIL",
+      "nombre": "Multitáctil",
+      "resultado": "CORRECTO",
+      "evidencia": [
+        "Contactos simultáneos requeridos: 5",
+        "Máximo de contactos simultáneos detectados: 5",
+        "Tramo más largo con 5 o más contactos: 1000 ms (se exigen 1000 ms)"
+      ],
+      "recomendacion": "No se requiere ninguna acción."
+    },
+    {
+      "prueba": "GPS",
+      "nombre": "GPS",
+      "resultado": "INDETERMINADO",
+      "evidencia": [
+        "Ubicación activada: no"
+      ],
+      "recomendacion": "No hubo evidencia suficiente para decidir. Repite la prueba siguiendo las instrucciones."
+    }
+  ]
+}

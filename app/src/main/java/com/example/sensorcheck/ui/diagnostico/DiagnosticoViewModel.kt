@@ -4,6 +4,14 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.sensorcheck.data.device.AndroidCameraRepository
+import com.example.sensorcheck.data.revision.ServiciosRevision
+import com.example.sensorcheck.domain.revision.ConstructorRevision
+import com.example.sensorcheck.domain.revision.DatosDispositivo
+import com.example.sensorcheck.domain.revision.DatosFormulario
+import com.example.sensorcheck.domain.revision.EstadoSincronizacion
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import com.example.sensorcheck.data.diagnostico.AndroidCompatibilidadPruebas
 import com.example.sensorcheck.data.diagnostico.HistorialDiagnosticoArchivo
 import com.example.sensorcheck.data.sensors.AndroidSensorRepository
@@ -40,6 +48,10 @@ sealed interface PantallaDiagnostico {
     data object Inicio : PantallaDiagnostico
     data class Individual(val id: IdPrueba) : PantallaDiagnostico
     data object Asistente : PantallaDiagnostico
+    /** Formulario para registrar como revisión la sesión terminada. */
+    data object NuevaRevision : PantallaDiagnostico
+    /** Revisiones guardadas y su estado de sincronización. */
+    data object Revisiones : PantallaDiagnostico
 }
 
 /**
@@ -76,11 +88,25 @@ class DiagnosticoViewModel(application: Application) : AndroidViewModel(applicat
     var contactosDeclarados = 1
         private set
 
+    private val revisiones = ServiciosRevision.repositorio(application)
+    private val configServidor = ServiciosRevision.configuracion(application)
+    val dispositivoActual: DatosDispositivo by lazy { ServiciosRevision.dispositivoActual(application) }
+
+    /** Sesiones ya registradas como revisión: evita registrar dos veces la misma. */
+    private val _sesionesRegistradas = MutableStateFlow<Set<String>>(emptySet())
+    val sesionesRegistradas: StateFlow<Set<String>> = _sesionesRegistradas.asStateFlow()
+
+    /** Revisiones que aún no llegan al servidor (para el aviso en el inicio). */
+    val pendientesEnvio: StateFlow<Int> = revisiones.revisiones
+        .map { l -> l.count { it.estado == EstadoSincronizacion.PENDIENTE } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
     init {
         cargar()
     }
 
     fun cargar() {
+        viewModelScope.launch { revisiones.cargar() }
         viewModelScope.launch {
             val (compat, registros) = withContext(Dispatchers.Default) {
                 contactosDeclarados = compatibilidad.contactosDeclarados()
@@ -106,6 +132,58 @@ class DiagnosticoViewModel(application: Application) : AndroidViewModel(applicat
         _resultado.value = null
         _sesion.value = null
         _pantalla.value = PantallaDiagnostico.Inicio
+    }
+
+    // ---- Revisiones (RF-10, RF-12) ----
+
+    fun abrirRevisiones() {
+        _pantalla.value = PantallaDiagnostico.Revisiones
+    }
+
+    fun abrirRegistroRevision() {
+        val s = _sesion.value ?: return
+        if (!s.terminada || s.id in _sesionesRegistradas.value) return
+        _pantalla.value = PantallaDiagnostico.NuevaRevision
+    }
+
+    /** Vuelve del formulario al resumen de la sesión. */
+    fun cancelarRegistroRevision() {
+        _pantalla.value = if (_sesion.value != null) PantallaDiagnostico.Asistente else PantallaDiagnostico.Inicio
+    }
+
+    fun folioSugerido(): String = ConstructorRevision.folioSugerido(System.currentTimeMillis(), dispositivoActual.id)
+
+    fun tecnicoRecordado(): String = configServidor.leer().tecnico
+
+    /**
+     * Guarda la sesión terminada como revisión (primero en el teléfono) y
+     * programa su envío. @return errores de validación por campo.
+     */
+    fun registrarRevision(formulario: DatosFormulario): Map<String, String> {
+        val errores = ConstructorRevision.validar(formulario)
+        if (errores.isNotEmpty()) return errores
+        val s = _sesion.value ?: return mapOf("folio" to "No hay una sesión de diagnóstico terminada")
+        if (s.id in _sesionesRegistradas.value) return emptyMap()
+        val existe = revisiones.revisiones.value.any { it.folio.equals(formulario.folio.trim(), ignoreCase = true) }
+        if (existe) return mapOf("folio" to "Ya hay una revisión con este folio en el teléfono")
+
+        val revision = ConstructorRevision.crear(
+            id = UUID.randomUUID().toString(),
+            formulario = formulario,
+            fechaEpochMs = System.currentTimeMillis(),
+            dispositivo = dispositivoActual,
+            cola = s.cola,
+            resultados = s.resultados,
+            versionApp = ServiciosRevision.versionApp(getApplication())
+        )
+        _sesionesRegistradas.value = _sesionesRegistradas.value + s.id
+        configServidor.recordarTecnico(formulario.tecnico)
+        viewModelScope.launch {
+            revisiones.guardar(revision)
+            ServiciosRevision.programarSincronizacion(getApplication())
+        }
+        _pantalla.value = PantallaDiagnostico.Revisiones
+        return emptyMap()
     }
 
     // ---- Selección individual ----

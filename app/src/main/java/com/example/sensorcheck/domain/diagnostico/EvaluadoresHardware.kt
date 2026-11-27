@@ -296,7 +296,9 @@ object EvaluadorConectividad {
         satelitesEnUso: Int,
         posicionObtenida: Boolean,
         precisionM: Float?,
-        usuarioReportaFallo: Boolean
+        usuarioReportaFallo: Boolean,
+        /** Motivo por el que Android impidió leer el GPS (permiso, proveedor no disponible…). */
+        motivoSistema: String? = null
     ): ResultadoEvaluado {
         val id = IdPrueba.GPS
         val evidencia = mutableListOf(
@@ -308,8 +310,12 @@ object EvaluadorConectividad {
             evidencia += "Posición GPS obtenida (no se guarda)" +
                 (precisionM?.let { ", precisión ${dec(it.toDouble())} m" } ?: ", precisión no informada")
         }
+        motivoSistema?.let { evidencia += "Android impidió la lectura: $it" }
         return when {
             posicionObtenida -> res(id, ResultadoPrueba.CORRECTO, evidencia)
+            // Restricciones del sistema: no se puede atribuir a la antena
+            motivoSistema != null -> res(id, ResultadoPrueba.INDETERMINADO, evidencia)
+            !activado -> res(id, ResultadoPrueba.INDETERMINADO, evidencia + "La ubicación estaba desactivada: no se pudo evaluar el receptor")
             usuarioReportaFallo -> res(id, ResultadoPrueba.FALLO, evidencia + "El usuario estaba al aire libre y no se obtuvo posición")
             satelitesVistos > 0 -> res(id, ResultadoPrueba.INDETERMINADO, evidencia + "Ve satélites pero no calculó posición: prueba al aire libre")
             else -> res(id, ResultadoPrueba.INDETERMINADO, evidencia)

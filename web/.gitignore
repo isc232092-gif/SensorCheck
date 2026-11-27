@@ -1,0 +1,6 @@
+# Base de datos con información de clientes: nunca se versiona
+datos/
+*.db
+*.db-wal
+*.db-shm
+node_modules/

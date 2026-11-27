@@ -115,5 +115,10 @@ class EvaluadoresSistemaTest {
         assertEquals(ResultadoPrueba.CORRECTO, EvaluadorConectividad.gps(true, 9, 6, true, null, false).resultado)
         assertEquals(ResultadoPrueba.INDETERMINADO, EvaluadorConectividad.gps(true, 4, 0, false, null, false).resultado)
         assertEquals(ResultadoPrueba.FALLO, EvaluadorConectividad.gps(true, 0, 0, false, null, true).resultado)
+        // Restricciones del sistema: nunca se declara avería
+        assertEquals(ResultadoPrueba.INDETERMINADO, EvaluadorConectividad.gps(false, 0, 0, false, null, true).resultado)
+        val sinPermiso = EvaluadorConectividad.gps(true, 0, 0, false, null, true, motivoSistema = "Permiso de ubicación denegado")
+        assertEquals(ResultadoPrueba.INDETERMINADO, sinPermiso.resultado)
+        assertTrue(sinPermiso.evidencia.any { it.contains("Permiso de ubicación denegado") })
     }
 }

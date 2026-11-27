@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChecklistRtl
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.FactCheck
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.*
@@ -27,6 +28,8 @@ import com.example.sensorcheck.ui.components.EtiquetaEstado
 import com.example.sensorcheck.ui.components.TarjetaGrupo
 import com.example.sensorcheck.ui.components.TarjetaPrincipal
 import com.example.sensorcheck.ui.components.TituloSeccion
+import com.example.sensorcheck.ui.revision.NuevaRevisionScreen
+import com.example.sensorcheck.ui.revision.RevisionesScreen
 
 /** Punto de entrada del módulo Diagnóstico. */
 @Composable
@@ -36,6 +39,7 @@ fun DiagnosticoSeccion(vm: DiagnosticoViewModel = viewModel()) {
     val sesion by vm.sesion.collectAsStateWithLifecycle()
     val resultado by vm.resultado.collectAsStateWithLifecycle()
     val seleccion by vm.seleccion.collectAsStateWithLifecycle()
+    val pendientesEnvio by vm.pendientesEnvio.collectAsStateWithLifecycle()
 
     val lista = elementos ?: run {
         Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
@@ -52,7 +56,26 @@ fun DiagnosticoSeccion(vm: DiagnosticoViewModel = viewModel()) {
                 onModoSeleccion = vm::alternarModoSeleccion,
                 onAlternar = vm::alternarSeleccion,
                 onEjecutarSeleccion = vm::iniciarSeleccionadas,
-                onAbrir = vm::abrirPrueba
+                onAbrir = vm::abrirPrueba,
+                pendientesEnvio = pendientesEnvio,
+                onRevisiones = vm::abrirRevisiones
+            )
+        }
+
+        PantallaDiagnostico.Revisiones -> {
+            BackHandler { vm.volverAlInicio() }
+            RevisionesScreen(onVolver = vm::volverAlInicio)
+        }
+
+        PantallaDiagnostico.NuevaRevision -> sesion?.let { s ->
+            BackHandler { vm.cancelarRegistroRevision() }
+            NuevaRevisionScreen(
+                totalPruebas = s.total,
+                conteo = s.conteo(),
+                folioSugerido = remember(s.id) { vm.folioSugerido() },
+                tecnicoInicial = remember { vm.tecnicoRecordado() },
+                onGuardar = vm::registrarRevision,
+                onCancelar = vm::cancelarRegistroRevision
             )
         }
 
@@ -83,10 +106,17 @@ fun DiagnosticoSeccion(vm: DiagnosticoViewModel = viewModel()) {
 private fun Asistente(sesion: SesionDiagnostico, lista: List<ElementoPrueba>, vm: DiagnosticoViewModel) {
     var confirmarSalida by remember { mutableStateOf(false) }
     val resultado by vm.resultado.collectAsStateWithLifecycle()
+    val registradas by vm.sesionesRegistradas.collectAsStateWithLifecycle()
 
     if (sesion.terminada) {
         BackHandler { vm.volverAlInicio() }
-        ResumenSesion(sesion, lista, onRepetir = vm::repetirPendientes, onFinalizar = vm::volverAlInicio)
+        ResumenSesion(
+            sesion, lista,
+            registrada = sesion.id in registradas,
+            onRegistrar = vm::abrirRegistroRevision,
+            onRepetir = vm::repetirPendientes,
+            onFinalizar = vm::volverAlInicio
+        )
         return
     }
 
@@ -141,7 +171,9 @@ private fun InicioDiagnostico(
     onModoSeleccion: () -> Unit,
     onAlternar: (IdPrueba) -> Unit,
     onEjecutarSeleccion: () -> Unit,
-    onAbrir: (IdPrueba) -> Unit
+    onAbrir: (IdPrueba) -> Unit,
+    pendientesEnvio: Int,
+    onRevisiones: () -> Unit
 ) {
     val ejecutables = elementos.count { it.ejecutable }
     val grupos = CategoriaPrueba.entries.associateWith { c -> elementos.filter { it.definicion.categoria == c } }
@@ -168,6 +200,14 @@ private fun InicioDiagnostico(
                         Icon(Icons.Outlined.ChecklistRtl, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text("Seleccionar pruebas individuales")
+                    }
+                    OutlinedButton(onClick = onRevisiones, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                        Icon(Icons.Outlined.FactCheck, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (pendientesEnvio > 0) "Revisiones registradas ($pendientesEnvio por enviar)"
+                            else "Revisiones registradas"
+                        )
                     }
                 } else {
                     Button(
@@ -260,6 +300,8 @@ fun ChipResultado(r: ResultadoPrueba) {
 private fun ResumenSesion(
     sesion: SesionDiagnostico,
     lista: List<ElementoPrueba>,
+    registrada: Boolean,
+    onRegistrar: () -> Unit,
     onRepetir: () -> Unit,
     onFinalizar: () -> Unit
 ) {
@@ -296,9 +338,18 @@ private fun ResumenSesion(
         }
         item(key = "acciones") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onRegistrar,
+                    enabled = !registrada,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                ) {
+                    Icon(Icons.Outlined.FactCheck, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (registrada) "Revisión registrada" else "Registrar revisión (cliente y folio)")
+                }
                 if (pendientes.isNotEmpty()) {
-                    Button(onClick = onRepetir, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                        Text("Repetir fallidas, indeterminadas u omitidas (${pendientes.size})")
+                    OutlinedButton(onClick = onRepetir, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                        Text("Repetir fallidas, inconclusas, sin respuesta u omitidas (${pendientes.size})")
                     }
                 }
                 OutlinedButton(onClick = onFinalizar, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {

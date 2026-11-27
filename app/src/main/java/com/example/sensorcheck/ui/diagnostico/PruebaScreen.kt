@@ -221,6 +221,7 @@ fun coloresResultado(r: ResultadoPrueba): Pair<Color, Color> {
         ResultadoPrueba.CORRECTO -> c.primaryContainer to c.onPrimaryContainer
         ResultadoPrueba.FALLO -> c.errorContainer to c.onErrorContainer
         ResultadoPrueba.INDETERMINADO -> c.tertiaryContainer to c.onTertiaryContainer
+        ResultadoPrueba.SIN_RESPUESTA -> c.errorContainer to c.onErrorContainer
         ResultadoPrueba.NO_COMPATIBLE, ResultadoPrueba.NO_EJECUTADO -> c.surfaceContainerHighest to c.onSurfaceVariant
     }
 }
@@ -229,6 +230,7 @@ fun iconoResultado(r: ResultadoPrueba): ImageVector = when (r) {
     ResultadoPrueba.CORRECTO -> Icons.Outlined.CheckCircle
     ResultadoPrueba.FALLO -> Icons.Outlined.Cancel
     ResultadoPrueba.INDETERMINADO -> Icons.AutoMirrored.Outlined.HelpOutline
+    ResultadoPrueba.SIN_RESPUESTA -> Icons.Outlined.ErrorOutline
     ResultadoPrueba.NO_COMPATIBLE -> Icons.Outlined.Block
     ResultadoPrueba.NO_EJECUTADO -> Icons.Outlined.RemoveCircleOutline
 }

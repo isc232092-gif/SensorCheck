@@ -109,19 +109,7 @@ class EvaluadoresPantallaTest {
         assertEquals(1, ev.conteo)
     }
 
-    @Test fun multitactil_alcanzaRequeridos() {
-        val ev = EvaluadorMultitactil(5)
-        listOf(1, 3, 5, 2).forEach(ev::registrar)
-        assertEquals(5, ev.maximo)
-        assertEquals(ResultadoPrueba.CORRECTO, ev.evaluar(false).resultado)
-    }
-
-    @Test fun multitactil_insuficienteReportadoEsFallo() {
-        val ev = EvaluadorMultitactil(5)
-        ev.registrar(3)
-        assertEquals(ResultadoPrueba.FALLO, ev.evaluar(true).resultado)
-        assertEquals(ResultadoPrueba.INDETERMINADO, ev.evaluar(false).resultado)
-    }
+    // Multitáctil: ver ValidadorMultitactilTest (cinco contactos simultáneos y estables)
 
     @Test fun visual_respuestasDelUsuario() {
         val vistas = listOf("Rojo", "Verde")
