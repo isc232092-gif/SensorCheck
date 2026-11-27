@@ -12,6 +12,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.example.sensorcheck.data.revision.ServiciosRevision
 import com.example.sensorcheck.ui.EstadoCarga
 import com.example.sensorcheck.ui.SensorCheckApp
 import com.example.sensorcheck.ui.SensorCheckViewModel
@@ -34,6 +35,9 @@ class MainActivity : ComponentActivity() {
         }
 
         enableEdgeToEdge()
+
+        // Revisiones guardadas sin conexión: se envían en cuanto haya red
+        ServiciosRevision.programarSincronizacion(this)
 
         setContent {
 

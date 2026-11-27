@@ -33,6 +33,10 @@ fun SensorCheckApp(
     var destino by rememberSaveable { mutableStateOf(Destino.entries.first()) }
 
     Scaffold(
+        // Barras del sistema + recorte de cámara (en horizontal el contenido
+        // no debe quedar bajo el notch); arriba y abajo los consumen las barras.
+        contentWindowInsets = ScaffoldDefaults.contentWindowInsets
+            .union(WindowInsets.displayCutout),
         topBar = {
             TopAppBar(
                 title = {

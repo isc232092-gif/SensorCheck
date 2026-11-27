@@ -53,34 +53,6 @@ class EvaluadorTactil(val columnas: Int, val filas: Int) {
     }
 }
 
-/** Multitáctil: se exige el número de contactos simultáneos que declara Android. */
-class EvaluadorMultitactil(val requeridos: Int) {
-
-    var maximo = 0
-        private set
-    val alcanzado: Boolean get() = maximo >= requeridos
-
-    fun registrar(simultaneos: Int) {
-        if (simultaneos > maximo) maximo = simultaneos
-    }
-
-    fun evaluar(usuarioReportaFallo: Boolean): ResultadoEvaluado {
-        val evidencia = mutableListOf(
-            "Contactos simultáneos detectados: $maximo",
-            "Contactos requeridos según Android: $requeridos"
-        )
-        val resultado = when {
-            alcanzado -> ResultadoPrueba.CORRECTO
-            usuarioReportaFallo -> {
-                evidencia += "El usuario indicó que no se detectan todos los dedos"
-                ResultadoPrueba.FALLO
-            }
-            else -> ResultadoPrueba.INDETERMINADO
-        }
-        return ResultadoEvaluado(resultado, evidencia, CatalogoPruebas.recomendacion(IdPrueba.MULTITACTIL, resultado))
-    }
-}
-
 enum class RespuestaVisual { SIN_DEFECTOS, CON_DEFECTOS, NO_SEGURO }
 
 /**

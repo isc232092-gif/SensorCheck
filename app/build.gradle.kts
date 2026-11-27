@@ -50,8 +50,12 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    // Sincronización de revisiones en segundo plano cuando vuelve la red
+    implementation(libs.androidx.work.runtime.ktx)
 
     testImplementation(libs.junit)
+    // org.json real para probar la serialización en la JVM (en Android es parte del sistema)
+    testImplementation(libs.org.json)
 
     androidTestImplementation(
         platform(libs.androidx.compose.bom)

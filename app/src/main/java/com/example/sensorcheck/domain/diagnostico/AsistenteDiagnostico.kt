@@ -25,13 +25,16 @@ data class SesionDiagnostico(
     fun conteo(): Map<ResultadoPrueba, Int> =
         resultados.values.groupingBy { it.resultado }.eachCount()
 
-    /** Pruebas que conviene repetir: fallidas, indeterminadas u omitidas. */
+    /** Pruebas que conviene repetir: fallidas, inconclusas, sin respuesta u omitidas. */
     fun paraRepetir(): List<IdPrueba> = cola.filter {
         resultados[it]?.resultado in REPETIBLES
     }
 
     companion object {
-        val REPETIBLES = setOf(ResultadoPrueba.FALLO, ResultadoPrueba.INDETERMINADO, ResultadoPrueba.NO_EJECUTADO)
+        val REPETIBLES = setOf(
+            ResultadoPrueba.FALLO, ResultadoPrueba.INDETERMINADO,
+            ResultadoPrueba.SIN_RESPUESTA, ResultadoPrueba.NO_EJECUTADO
+        )
 
         /**
          * Crea la cola con las pruebas pedidas que pueden ejecutarse (implementadas

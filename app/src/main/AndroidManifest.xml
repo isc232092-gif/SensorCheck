@@ -5,6 +5,9 @@
     <!-- Contador y detector de pasos (Android 10+); se solicita solo al monitorearlos -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
 
+    <!-- Envío de revisiones al servicio central -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Diagnóstico: los permisos peligrosos se piden justo antes de cada prueba -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />

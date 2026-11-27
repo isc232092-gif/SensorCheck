@@ -4,7 +4,10 @@ package com.example.sensorcheck.domain.diagnostico
 enum class ResultadoPrueba(val etiqueta: String) {
     CORRECTO("Correcto"),
     FALLO("Falló"),
-    INDETERMINADO("Indeterminado"),
+    /** La prueba se ejecutó pero la evidencia no basta para decidir. */
+    INDETERMINADO("Inconclusa"),
+    /** El componente no produjo ninguna respuesta durante la prueba. */
+    SIN_RESPUESTA("Sin respuesta"),
     NO_COMPATIBLE("No compatible"),
     NO_EJECUTADO("No ejecutado")
 }

@@ -13,11 +13,18 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.foundation.systemGestureExclusion
+import android.os.SystemClock
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.sensorcheck.domain.diagnostico.EvaluadorMultitactil
+import com.example.sensorcheck.domain.diagnostico.Contacto
+import com.example.sensorcheck.domain.diagnostico.FinMultitactil
+import com.example.sensorcheck.domain.diagnostico.ValidadorMultitactil
 import com.example.sensorcheck.domain.diagnostico.EvaluadorTactil
 import com.example.sensorcheck.domain.diagnostico.EvaluadorVisual
 import com.example.sensorcheck.domain.diagnostico.IdPrueba
@@ -106,54 +113,149 @@ fun PruebaTactil(ctx: ContextoEjecucion) {
     }
 }
 
+/**
+ * Prueba multitáctil de cinco contactos. Lee los `MotionEvent` reales
+ * (pointerInteropFilter) para tratar cada acción —DOWN, POINTER_DOWN, MOVE,
+ * POINTER_UP, UP y CANCEL— y delega el conteo en [ValidadorMultitactil].
+ */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun PruebaMultitactil(ctx: ContextoEjecucion) {
-    val ev = remember { EvaluadorMultitactil(ctx.contactosDeclarados.coerceAtLeast(2)) }
-    var puntos by remember { mutableStateOf<Map<PointerId, Offset>>(emptyMap()) }
+    // remember: sobrevive a las recomposiciones; cada ejecución crea un ContextoEjecucion nuevo
+    val validador = remember(ctx) { ValidadorMultitactil() }
+    val declaraCinco = ctx.contactosDeclarados >= ValidadorMultitactil.REQUERIDOS
+    /** Instantánea para dibujar; se actualiza con cada evento y con un reloj de 50 ms. */
+    var contactos by remember(ctx) { mutableStateOf<List<Contacto>>(emptyList()) }
+    var progreso by remember(ctx) { mutableFloatStateOf(0f) }
+    var maximo by remember(ctx) { mutableIntStateOf(0) }
+    var aprobado by remember(ctx) { mutableStateOf(false) }
+    var restante by remember(ctx) { mutableIntStateOf(LIMITE_MULTITACTIL_S) }
     val colores = MaterialTheme.colorScheme
+    val pincel = remember {
+        android.graphics.Paint().apply {
+            textAlign = android.graphics.Paint.Align.CENTER
+            isAntiAlias = true
+        }
+    }
+
+    fun refrescar(ahora: Long) {
+        validador.tick(ahora)
+        contactos = validador.contactos
+        progreso = validador.progreso(ahora)
+        maximo = validador.maximoSimultaneo
+        aprobado = validador.aprobado
+    }
+
+    LaunchedEffect(validador) {
+        var ultimoSegundo = SystemClock.uptimeMillis()
+        while (!validador.aprobado && restante > 0) {
+            delay(50)
+            val ahora = SystemClock.uptimeMillis()
+            refrescar(ahora)
+            if (ahora - ultimoSegundo >= 1_000) {
+                ultimoSegundo = ahora
+                restante--
+            }
+        }
+        if (validador.aprobado) {
+            delay(700) // deja ver la confirmación antes de cerrar
+            ctx.terminar(validador.evaluar(FinMultitactil.APROBADA, declaraCinco))
+        } else {
+            ctx.terminar(validador.evaluar(FinMultitactil.TIEMPO_AGOTADO, declaraCinco))
+        }
+    }
 
     MarcoPrueba(
         onCancelar = ctx::cancelar,
         inmersiva = true,
-        opcionFallo = "No detecta todos los dedos",
-        onFallo = { ctx.terminar(ev.evaluar(usuarioReportaFallo = true)) }
+        opcionFallo = "Apoyé cinco dedos y no los detecta",
+        onFallo = { ctx.terminar(validador.evaluar(FinMultitactil.USUARIO_REPORTA_FALLO, declaraCinco)) }
     ) {
-        Canvas(
+        Box(
             Modifier
                 .fillMaxSize()
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val evento = awaitPointerEvent()
-                            puntos = evento.changes.filter { it.pressed }.associate { it.id to it.position }
-                            ev.registrar(puntos.size)
-                            evento.changes.forEach { it.consume() }
-                            // Termina cuando se alcanzó el objetivo y se levantan los dedos
-                            if (ev.alcanzado && puntos.isEmpty()) ctx.terminar(ev.evaluar(usuarioReportaFallo = false))
-                        }
+                // Reduce la interferencia de los gestos de borde del sistema (Android 10+)
+                .systemGestureExclusion()
+                .pointerInteropFilter { evento ->
+                    val punteros = List(evento.pointerCount) { i ->
+                        Contacto(evento.getPointerId(i), evento.getX(i), evento.getY(i))
                     }
+                    validador.procesar(
+                        accion = evento.actionMasked,
+                        idPunteroAccion = evento.getPointerId(evento.actionIndex),
+                        punteros = punteros,
+                        tiempoMs = evento.eventTime
+                    )
+                    refrescar(SystemClock.uptimeMillis())
+                    true // consume toda la secuencia: nada debajo recibe los toques
                 }
         ) {
-            puntos.values.forEach { p ->
-                drawCircle(colores.primary.copy(alpha = 0.25f), radius = 56.dp.toPx(), center = p)
-                drawCircle(colores.primary, radius = 56.dp.toPx(), center = p, style = Stroke(3.dp.toPx()))
+            Canvas(Modifier.fillMaxSize()) {
+                val radio = 48.dp.toPx()
+                contactos.forEachIndexed { i, p ->
+                    val centro = Offset(p.x, p.y)
+                    val tinta = if (aprobado) colores.tertiary else colores.primary
+                    drawCircle(tinta.copy(alpha = 0.25f), radius = radio, center = centro)
+                    drawCircle(tinta, radius = radio, center = centro, style = Stroke(3.dp.toPx()))
+                    drawContext.canvas.nativeCanvas.drawText(
+                        "${i + 1}", centro.x, centro.y - radio - 8.dp.toPx(),
+                        pincel.apply {
+                            color = tinta.toArgb()
+                            textSize = 18.dp.toPx()
+                        }
+                    )
+                }
             }
-        }
-        Column(
-            Modifier.align(Alignment.Center).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("${puntos.size}", style = MaterialTheme.typography.displayMedium)
-            Text(
-                "Contactos ahora · máximo ${ev.maximo} de ${ev.requeridos}" +
-                    if (ev.alcanzado) "\nObjetivo alcanzado: levanta los dedos" else "",
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                color = colores.onSurfaceVariant
-            )
+            Column(
+                Modifier
+                    .align(Alignment.Center)
+                    .padding(24.dp)
+                    .widthIn(max = 420.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "Coloca cinco dedos al mismo tiempo sobre la pantalla",
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center
+                )
+                Text("${contactos.size}", style = MaterialTheme.typography.displayLarge)
+                Text(
+                    "contactos simultáneos ahora · máximo $maximo de ${validador.requeridos}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    color = colores.onSurfaceVariant
+                )
+                LinearProgressIndicator(
+                    progress = { progreso },
+                    modifier = Modifier.fillMaxWidth(0.7f).height(8.dp)
+                )
+                Text(
+                    when {
+                        aprobado -> "Correcto: cinco contactos estables detectados"
+                        contactos.size >= validador.requeridos -> "Mantén los dedos quietos…"
+                        contactos.isNotEmpty() -> "Faltan ${validador.requeridos - contactos.size} dedos"
+                        else -> "Tiempo restante: $restante s · Atrás: opciones"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    color = if (aprobado) colores.tertiary else colores.onSurfaceVariant
+                )
+                if (!declaraCinco) {
+                    Text(
+                        "Android no declara soporte para cinco contactos en este panel.",
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                        color = colores.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }
+
+/** Tiempo máximo sin aprobar antes de cerrar la prueba como inconclusa o sin respuesta. */
+private const val LIMITE_MULTITACTIL_S = 60
 
 private val ColoresPrueba = listOf(
     "Rojo" to Color(0xFFFF0000),

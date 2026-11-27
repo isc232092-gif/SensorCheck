@@ -1,0 +1,16 @@
+{
+  "name": "sensorcheck-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Servicio central y plataforma web de SensorCheck (sin dependencias externas)",
+  "main": "server.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "crear-admin": "node scripts/crear-admin.js",
+    "test": "node --test test/"
+  },
+  "license": "UNLICENSED"
+}

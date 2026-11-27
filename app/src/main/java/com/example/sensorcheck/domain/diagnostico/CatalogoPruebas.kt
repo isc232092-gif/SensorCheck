@@ -29,13 +29,15 @@ object CatalogoPruebas {
         DefinicionPrueba(
             P.MULTITACTIL, "Multitáctil", "Panel táctil", C.PANTALLA,
             listOf(
-                "Apoya varios dedos a la vez sobre la pantalla.",
-                "Cada contacto se mostrará con un círculo numerado.",
-                "La prueba termina al alcanzar el número de contactos requerido y levantar los dedos."
+                "Coloca cinco dedos al mismo tiempo sobre la pantalla.",
+                "Mantenlos quietos hasta que la barra de validación se complete (1 segundo).",
+                "Si levantas un dedo antes de tiempo, la validación vuelve a empezar.",
+                "Si tu teléfono usa gestos con tres dedos (captura de pantalla), desactívalos durante la prueba."
             ),
-            criterio = "Correcto si se detectan simultáneamente los contactos que Android declara " +
-                "(5 con soporte completo, 2 con soporte básico).",
-            recomendacionFallo = "$REPETIR_LIMPIO Si no se alcanzan los contactos, el panel puede tener " +
+            criterio = "Correcto solo si se detectan al menos 5 contactos simultáneos y estables durante " +
+                "1 segundo. Con 1 a 4 contactos nunca se aprueba. Si Android no declara soporte para 5 " +
+                "contactos o el sistema interrumpe los toques, el resultado es «Inconclusa», no una avería.",
+            recomendacionFallo = "$REPETIR_LIMPIO Si no se alcanzan cinco contactos, el panel puede tener " +
                 "zonas sin respuesta: ejecuta también la prueba táctil por zonas.",
             implementada = true
         ),
@@ -302,6 +304,9 @@ object CatalogoPruebas {
         ResultadoPrueba.FALLO -> definicion(id).recomendacionFallo
         ResultadoPrueba.INDETERMINADO ->
             "No hubo evidencia suficiente para decidir. Repite la prueba siguiendo las instrucciones."
+        ResultadoPrueba.SIN_RESPUESTA ->
+            "El componente no respondió durante la prueba. Repítela siguiendo las instrucciones; " +
+                "si persiste, revísalo en servicio técnico."
         ResultadoPrueba.NO_COMPATIBLE -> "Android no da acceso a este componente en este dispositivo."
         ResultadoPrueba.NO_EJECUTADO -> "La prueba no se completó; ejecútala para obtener un resultado."
     }
