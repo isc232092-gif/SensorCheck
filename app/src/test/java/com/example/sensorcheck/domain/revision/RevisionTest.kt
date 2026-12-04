@@ -261,7 +261,7 @@ class ContratoServidorTest {
             folio = "SC-20261127-101500-3DEF",
             cliente = "Cliente Demostración",
             clienteCorreo = "cliente@ejemplo.com",
-            clienteTelefono = "+52 55 1234 5678",
+            clienteTelefono = "5512345678",
             tecnico = "Técnico Uno",
             observaciones = "Pantalla con rayón leve",
             fechaEpochMs = 1_795_688_100_000,
