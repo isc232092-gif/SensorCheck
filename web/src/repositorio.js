@@ -5,7 +5,7 @@
  * vinieron en la revisión.
  */
 const crypto = require('node:crypto');
-const { transaccion, normalizarNombre } = require('./db');
+const { transaccion, normalizarNombre, nombreBaseDispositivo, nombreDispositivoLibre } = require('./db');
 
 /** JSON canónico (claves ordenadas) para comparar envíos repetidos. */
 function canonico(v) {
@@ -15,7 +15,14 @@ function canonico(v) {
   }
   return JSON.stringify(v);
 }
-const huella = (carga) => crypto.createHash('sha256').update(canonico(carga)).digest('hex');
+/**
+ * Huella del contenido para detectar reenvíos. «enviada» se excluye: cada
+ * reintento tras un corte de red lleva otra hora y no es un cambio de datos.
+ */
+const huella = (carga) => {
+  const { enviada, ...contenido } = carga;
+  return crypto.createHash('sha256').update(canonico(contenido)).digest('hex');
+};
 
 class Repositorio {
   constructor(db) {
@@ -42,30 +49,48 @@ class Repositorio {
       if (conFolio) return { estado: 'conflicto', motivo: `El folio ${folio} ya pertenece a otra revisión` };
 
       const dsp = carga.dispositivo;
+      // Mismo teléfono (mismo id) conserva su nombre; otro teléfono del mismo modelo recibe «(2)», «(3)»…
+      const conocido = this.db.prepare('SELECT nombre FROM dispositivos WHERE id = ?').get(dsp.id);
+      const nombreDispositivo = conocido?.nombre ||
+        nombreDispositivoLibre(this.db, nombreBaseDispositivo({ marca: dsp.marca, fabricante: dsp.fabricante, modelo: dsp.modelo }));
       this.db.prepare(`
-        INSERT INTO dispositivos (id, fabricante, modelo, version_android, nivel_api, primera_vez, ultima_vez)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO dispositivos (id, fabricante, modelo, version_android, nivel_api, primera_vez, ultima_vez, marca, nombre)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET fabricante = excluded.fabricante, modelo = excluded.modelo,
+          marca = CASE WHEN excluded.marca <> '' THEN excluded.marca ELSE marca END,
+          nombre = CASE WHEN nombre <> '' THEN nombre ELSE excluded.nombre END,
           version_android = CASE WHEN excluded.ultima_vez >= ultima_vez THEN excluded.version_android ELSE version_android END,
           nivel_api = CASE WHEN excluded.ultima_vez >= ultima_vez THEN excluded.nivel_api ELSE nivel_api END,
           primera_vez = MIN(primera_vez, excluded.primera_vez), ultima_vez = MAX(ultima_vez, excluded.ultima_vez)
-      `).run(dsp.id, dsp.fabricante.trim(), dsp.modelo.trim(), dsp.versionAndroid ?? '', dsp.nivelApi, carga.fecha, carga.fecha);
+      `).run(dsp.id, dsp.fabricante.trim(), dsp.modelo.trim(), dsp.versionAndroid ?? '', dsp.nivelApi, carga.fecha, carga.fecha, (dsp.marca ?? '').trim(), nombreDispositivo);
 
       const nombreCliente = carga.cliente.trim().replace(/\s+/g, ' ');
       const norm = normalizarNombre(nombreCliente);
       this.db.prepare('INSERT INTO clientes (nombre, nombre_normalizado, creado) VALUES (?, ?, ?) ON CONFLICT(nombre_normalizado) DO NOTHING')
         .run(nombreCliente, norm, ahora);
       const cliente = this.db.prepare('SELECT id FROM clientes WHERE nombre_normalizado = ?').get(norm);
+      const correo = (carga.clienteCorreo ?? '').trim();
+      const telefono = (carga.clienteTelefono ?? '').trim();
+      // El contacto del cliente se actualiza con el de su revisión más reciente
+      if (correo || telefono) {
+        const ultima = this.db.prepare('SELECT MAX(fecha) f FROM revisiones WHERE cliente_id = ?').get(cliente.id).f;
+        if (ultima == null || carga.fecha >= ultima) {
+          this.db.prepare(`UPDATE clientes SET correo = CASE WHEN ? <> '' THEN ? ELSE correo END,
+            telefono = CASE WHEN ? <> '' THEN ? ELSE telefono END WHERE id = ?`).run(correo, correo, telefono, telefono, cliente.id);
+        }
+      }
 
       const obs = (carga.observaciones ?? '').trim();
       this.db.prepare(`
         INSERT INTO revisiones (id, folio, dispositivo_id, cliente_id, tecnico, fecha, observaciones_origen, observaciones,
-          version_android, nivel_api, version_app, recibida, huella, estado_validacion, advertencias, carga)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          version_android, nivel_api, version_app, recibida, huella, estado_validacion, advertencias, carga,
+          cliente_correo, cliente_telefono, enviada)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         carga.id, folio, dsp.id, cliente.id, carga.tecnico.trim(), carga.fecha, obs, obs,
         dsp.versionAndroid ?? '', dsp.nivelApi, carga.versionApp ?? '', ahora, h,
         advertencias.length ? 'CON_ADVERTENCIAS' : 'VALIDADA', JSON.stringify(advertencias), JSON.stringify(carga),
+        correo, telefono, Number.isInteger(carga.enviada) ? carga.enviada : null,
       );
       const insertar = this.db.prepare(`
         INSERT INTO resultados (revision_id, orden, prueba, nombre, resultado, evidencia, recomendacion)
@@ -75,7 +100,7 @@ class Repositorio {
       ));
       this.db.prepare('INSERT INTO auditoria (revision_id, usuario_id, fecha, accion) VALUES (?, NULL, ?, ?)')
         .run(carga.id, ahora, 'Recibida desde Android');
-      return { estado: 'creada' };
+      return { estado: 'creada', dispositivo: nombreDispositivo };
     });
   }
 
@@ -95,7 +120,7 @@ class Repositorio {
     return this.db.prepare(`
       SELECT r.id, r.folio, r.fecha, r.recibida, r.tecnico, r.decision, r.estado_validacion,
              r.version_android, c.id AS cliente_id, c.nombre AS cliente,
-             d.id AS dispositivo_id, d.fabricante, d.modelo,
+             d.id AS dispositivo_id, d.fabricante, d.modelo, d.nombre AS dispositivo_nombre,
              (SELECT COUNT(*) FROM resultados x WHERE x.revision_id = r.id) AS total,
              (SELECT COUNT(*) FROM resultados x WHERE x.revision_id = r.id AND x.resultado = 'CORRECTO') AS correctas,
              (SELECT COUNT(*) FROM resultados x WHERE x.revision_id = r.id AND x.resultado IN ('FALLO','SIN_RESPUESTA')) AS fallidas
@@ -128,8 +153,8 @@ class Repositorio {
       dispositivos: this.db.prepare(`
         SELECT d.*, COUNT(r.id) AS revisiones FROM dispositivos d LEFT JOIN revisiones r ON r.dispositivo_id = d.id
         WHERE d.id LIKE ? ESCAPE '\\' OR d.modelo LIKE ? ESCAPE '\\' OR d.fabricante LIKE ? ESCAPE '\\'
-           OR (d.fabricante || ' ' || d.modelo) LIKE ? ESCAPE '\\'
-        GROUP BY d.id ORDER BY d.ultima_vez DESC LIMIT 50`).all(t, t, t, t),
+           OR (d.fabricante || ' ' || d.modelo) LIKE ? ESCAPE '\\' OR d.nombre LIKE ? ESCAPE '\\'
+        GROUP BY d.id ORDER BY d.ultima_vez DESC LIMIT 50`).all(t, t, t, t, t),
       revisiones: this.#listado("WHERE r.folio LIKE ? ESCAPE '\\'", [t], 50),
     };
   }
@@ -149,11 +174,15 @@ class Repositorio {
 
   revision(id) {
     const r = this.db.prepare(`
-      SELECT r.*, c.nombre AS cliente, d.fabricante, d.modelo, u.nombre AS decision_por
+      SELECT r.*, c.nombre AS cliente, d.fabricante, d.modelo, d.marca, d.nombre AS dispositivo_nombre, u.nombre AS decision_por
       FROM revisiones r JOIN clientes c ON c.id = r.cliente_id JOIN dispositivos d ON d.id = r.dispositivo_id
       LEFT JOIN usuarios u ON u.id = r.decision_usuario WHERE r.id = ?`).get(id);
     if (!r) return null;
     r.advertencias = JSON.parse(r.advertencias);
+    // Ficha tal como llegó en esta revisión (no las de una posterior)
+    const disp = JSON.parse(r.carga).dispositivo ?? {};
+    r.ficha = Array.isArray(disp.ficha) ? disp.ficha : [];
+    r.marca = disp.marca ?? '';
     r.resultados = this.db.prepare('SELECT * FROM resultados WHERE revision_id = ? ORDER BY orden').all(id)
       .map((x) => ({ ...x, evidencia: JSON.parse(x.evidencia) }));
     r.auditoria = this.db.prepare(`

@@ -149,6 +149,12 @@ private fun ListadoSensores(
             }
         }
 
+        if (busqueda.isBlank() && categoria == null) {
+            item(key = "biometria") {
+                TarjetaBiometria(Modifier.padding(top = Espaciado.Elementos))
+            }
+        }
+
         if (vista.tiposNoDetectados.isNotEmpty() && busqueda.isBlank()) {
             item(key = "no_detectados") {
                 Box(Modifier.padding(top = Espaciado.Elementos)) {

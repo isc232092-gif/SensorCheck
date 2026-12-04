@@ -6,6 +6,7 @@ import com.example.sensorcheck.data.revision.RevisionesArchivo
 import com.example.sensorcheck.domain.diagnostico.IdPrueba
 import com.example.sensorcheck.domain.diagnostico.ResultadoEvaluado
 import com.example.sensorcheck.domain.diagnostico.ResultadoPrueba
+import com.example.sensorcheck.domain.dispositivo.DatoFicha
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -18,7 +19,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 private val DISPOSITIVO = DatosDispositivo("abc123def", "Google", "Pixel 8", "15", 35)
-private val FORM = DatosFormulario("SC-0001", "Cliente Demo", "Técnico Uno", "Pantalla rayada")
+private val FORM = DatosFormulario("SC-0001", "Cliente Demo", "Técnico Uno", "Pantalla rayada", "cliente@ejemplo.com", "55 1234 5678")
 
 private fun revision(
     id: String = "r1",
@@ -40,7 +41,7 @@ class ConstructorRevisionTest {
 
     @Test fun validar_camposObligatorios() {
         val errores = ConstructorRevision.validar(DatosFormulario("x", "", " ", ""))
-        assertEquals(setOf("folio", "cliente", "tecnico"), errores.keys)
+        assertEquals(setOf("folio", "cliente", "tecnico", "clienteCorreo", "clienteTelefono"), errores.keys)
         assertTrue(ConstructorRevision.validar(FORM).isEmpty())
     }
 
@@ -53,6 +54,21 @@ class ConstructorRevisionTest {
         assertEquals(EstadoSincronizacion.PENDIENTE, r.estado)
     }
 
+    @Test fun validar_correoYTelefonoDelCliente() {
+        listOf("ana@", "ana@dominio", "a b@dominio.com", "@dominio.com").forEach {
+            assertTrue(it, "clienteCorreo" in ConstructorRevision.validar(FORM.copy(clienteCorreo = it)))
+        }
+        listOf("123", "55-12a4-5678", "1234567890123456").forEach {
+            assertTrue(it, "clienteTelefono" in ConstructorRevision.validar(FORM.copy(clienteTelefono = it)))
+        }
+        listOf("5512345678", "+52 (55) 1234-5678").forEach {
+            assertTrue(it, ConstructorRevision.validar(FORM.copy(clienteTelefono = it)).isEmpty())
+        }
+        val r = ConstructorRevision.crear("r", FORM.copy(clienteCorreo = " ana@ejemplo.com "), 1L, DISPOSITIVO, listOf(IdPrueba.GPS), emptyMap(), "1")
+        assertEquals("ana@ejemplo.com", r.clienteCorreo)
+        assertEquals("55 1234 5678", r.clienteTelefono)
+    }
+
     @Test fun folioSugerido_usaSufijoDelDispositivo() {
         val folio = ConstructorRevision.folioSugerido(1_700_000_000_000, "abc123def")
         assertTrue(folio, folio.matches(Regex("SC-\\d{8}-\\d{6}-3DEF")))
@@ -63,9 +79,32 @@ class ConstructorRevisionTest {
 class RevisionJsonTest {
 
     @Test fun idaYVuelta_conservaTodo() {
-        val original = revision().copy(intentos = 2, ultimoError = "Sin red")
+        val original = revision().copy(
+            intentos = 2, ultimoError = "Sin red", ultimoEnvioEpochMs = 99L,
+            dispositivo = DISPOSITIVO.copy(
+                marca = "google",
+                ficha = listOf(DatoFicha("Batería", "Tecnología", "Li-ion"))
+            )
+        )
         val copia = RevisionJson.desdeLocal(JSONObject(RevisionJson.aLocal(original).toString()))
         assertEquals(original, copia)
+    }
+
+    @Test fun revisionGuardadaAntesDeLosCamposNuevos_sigueCargando() {
+        val antigua = RevisionJson.aLocal(revision()).apply {
+            remove("clienteCorreo"); remove("clienteTelefono"); remove("ultimoEnvio")
+            getJSONObject("dispositivo").apply { remove("marca"); remove("ficha") }
+        }
+        val r = RevisionJson.desdeLocal(JSONObject(antigua.toString()))
+        assertEquals("", r.clienteCorreo)
+        assertEquals("", r.dispositivo.marca)
+        assertTrue(r.dispositivo.ficha.isEmpty())
+        assertNull(r.ultimoEnvioEpochMs)
+    }
+
+    @Test fun cargaIncluyeFechaYHoraDeEnvioSoloAlEnviar() {
+        assertFalse(RevisionJson.aCarga(revision()).has("enviada"))
+        assertEquals(123L, RevisionJson.aCarga(revision(), enviadaEpochMs = 123L).getLong("enviada"))
     }
 
     @Test fun cargaAlServidor_noIncluyeEstadoLocal() {
@@ -138,6 +177,7 @@ class SincronizadorRevisionesTest {
         assertEquals(ResumenSincronizacion(2, 0, 0), r2)
         assertTrue(repo.revisiones.value.all { it.estado == EstadoSincronizacion.SINCRONIZADA })
         assertEquals(42L, repo.revisiones.value[0].sincronizadaEpochMs)
+        assertEquals(42L, repo.revisiones.value[0].ultimoEnvioEpochMs)
         assertNull(repo.revisiones.value[0].ultimoError)
     }
 
@@ -190,10 +230,19 @@ class ContratoServidorTest {
             id = "6f1c2b8e-3d4a-4f5b-9c6d-7e8f90a1b2c3",
             folio = "SC-20261127-101500-3DEF",
             cliente = "Cliente Demostración",
+            clienteCorreo = "cliente@ejemplo.com",
+            clienteTelefono = "+52 55 1234 5678",
             tecnico = "Técnico Uno",
             observaciones = "Pantalla con rayón leve",
             fechaEpochMs = 1_795_688_100_000,
-            dispositivo = DISPOSITIVO,
+            dispositivo = DISPOSITIVO.copy(
+                marca = "google",
+                ficha = listOf(
+                    DatoFicha("Identificación", "Marca", "google"),
+                    DatoFicha("Batería", "Capacidad estimada", "4500 mAh"),
+                    DatoFicha("Procesador", "Núcleos", "9")
+                )
+            ),
             versionApp = "1.0",
             pruebas = listOf(
                 ResultadoRevision(
@@ -213,7 +262,7 @@ class ContratoServidorTest {
             )
         )
         val esperado = JSONObject(contrato.readText(Charsets.UTF_8))
-        val generado = RevisionJson.aCarga(revision)
+        val generado = RevisionJson.aCarga(revision, enviadaEpochMs = 1_795_688_160_000)
         assertEquals(aNativo(esperado), aNativo(generado))
     }
 

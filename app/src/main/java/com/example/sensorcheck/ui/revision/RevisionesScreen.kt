@@ -1,5 +1,14 @@
 package com.example.sensorcheck.ui.revision
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -7,6 +16,11 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Phone
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FactCheck
 import androidx.compose.material.icons.outlined.Sync
@@ -15,6 +29,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -22,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.sensorcheck.domain.diagnostico.ResultadoPrueba
+import com.example.sensorcheck.domain.dispositivo.FichaTecnica
 import com.example.sensorcheck.domain.revision.ConstructorRevision
 import com.example.sensorcheck.domain.revision.DatosFormulario
 import com.example.sensorcheck.domain.revision.EstadoSincronizacion
@@ -51,6 +69,8 @@ fun NuevaRevisionScreen(
 ) {
     var folio by rememberSaveable { mutableStateOf(folioSugerido) }
     var cliente by rememberSaveable { mutableStateOf("") }
+    var correo by rememberSaveable { mutableStateOf("") }
+    var telefono by rememberSaveable { mutableStateOf("") }
     var tecnico by rememberSaveable { mutableStateOf(tecnicoInicial) }
     var observaciones by rememberSaveable { mutableStateOf("") }
     var errores by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -78,7 +98,20 @@ fun NuevaRevisionScreen(
         item(key = "campos") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Campo("Folio de revisión", folio, errores["folio"]) { folio = it }
-                Campo("Cliente", cliente, errores["cliente"]) { cliente = it }
+                TituloSeccion("Datos del cliente")
+                Campo(
+                    "Nombre del cliente", cliente, errores["cliente"], Icons.Outlined.Person,
+                    KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next)
+                ) { cliente = it }
+                Campo(
+                    "Correo del cliente", correo, errores["clienteCorreo"], Icons.Outlined.Email,
+                    KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next)
+                ) { correo = it.trim() }
+                Campo(
+                    "Número del cliente", telefono, errores["clienteTelefono"], Icons.Outlined.Phone,
+                    KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next)
+                ) { telefono = it.take(25) }
+                TituloSeccion("Revisión")
                 Campo("Técnico responsable", tecnico, errores["tecnico"]) { tecnico = it }
                 OutlinedTextField(
                     value = observaciones,
@@ -93,7 +126,7 @@ fun NuevaRevisionScreen(
         }
         item(key = "guardar") {
             Button(
-                onClick = { errores = onGuardar(DatosFormulario(folio, cliente, tecnico, observaciones)) },
+                onClick = { errores = onGuardar(DatosFormulario(folio, cliente, tecnico, observaciones, correo, telefono)) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
             ) { Text("Guardar revisión") }
         }
@@ -101,16 +134,25 @@ fun NuevaRevisionScreen(
 }
 
 @Composable
-private fun Campo(etiqueta: String, valor: String, error: String?, onCambio: (String) -> Unit) {
+private fun Campo(
+    etiqueta: String,
+    valor: String,
+    error: String?,
+    icono: ImageVector? = null,
+    teclado: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+    onCambio: (String) -> Unit
+) {
     OutlinedTextField(
         value = valor,
         onValueChange = { onCambio(it.take(ConstructorRevision.MAX_TEXTO_CORTO)) },
         label = { Text(etiqueta) },
+        leadingIcon = icono?.let { { Icon(it, contentDescription = null) } },
         isError = error != null,
         supportingText = error?.let { { Text(it) } },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-        modifier = Modifier.fillMaxWidth()
+        keyboardOptions = teclado,
+        // El mensaje de error aparece y desaparece suavemente
+        modifier = Modifier.fillMaxWidth().animateContentSize()
     )
 }
 
@@ -141,6 +183,17 @@ fun RevisionesScreen(onVolver: () -> Unit, vm: RevisionesViewModel = viewModel()
                 titulo = "${revisiones.size} revisiones",
                 subtitulo = if (pendientes == 0) "Todo sincronizado" else "$pendientes pendientes de envío"
             )
+        }
+        if (pendientes > 0) {
+            item(key = "aviso_pendientes") {
+                Text(
+                    "Las revisiones pendientes están guardadas en el teléfono. Si no hay internet, se enviarán " +
+                        "todas automáticamente en cuanto vuelva la conexión, aunque cierres la app.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+            }
         }
         item(key = "acciones") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -186,8 +239,8 @@ fun RevisionesScreen(onVolver: () -> Unit, vm: RevisionesViewModel = viewModel()
             }
         } else {
             item(key = "t_lista") { TituloSeccion("Historial local") }
-            ordenadas.forEach { r ->
-                item(key = r.id) { TarjetaRevision(r, onReintentar = { vm.reintentar(r.id) }) }
+            ordenadas.forEachIndexed { i, r ->
+                item(key = r.id) { EntradaAnimada(i) { TarjetaRevision(r, onReintentar = { vm.reintentar(r.id) }) } }
             }
         }
     }
@@ -202,7 +255,7 @@ private fun ConfiguracionServidorTarjeta(urlInicial: String, claveInicial: Strin
             OutlinedTextField(
                 value = url, onValueChange = { url = it },
                 label = { Text("Dirección del servidor") },
-                supportingText = { Text("Ej.: http://192.168.1.50:8080 (emulador: http://10.0.2.2:8080)") },
+                supportingText = { Text("Predeterminado: https://sensorcheck-web-production.up.railway.app") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth()
@@ -225,16 +278,20 @@ private fun ConfiguracionServidorTarjeta(urlInicial: String, claveInicial: Strin
 @Composable
 private fun TarjetaRevision(r: Revision, onReintentar: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    val fecha = remember(r.fechaEpochMs) {
-        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(r.fechaEpochMs))
-    }
+    val formato = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM) }
+    val fecha = remember(r.fechaEpochMs) { formato.format(Date(r.fechaEpochMs)) }
+    var abierta by rememberSaveable(r.id) { mutableStateOf(false) }
+    val giro by animateFloatAsState(if (abierta) 180f else 0f, tween(250), label = "flecha")
     val (fondo, tinta) = when (r.estado) {
         EstadoSincronizacion.SINCRONIZADA -> c.primaryContainer to c.onPrimaryContainer
         EstadoSincronizacion.PENDIENTE -> c.tertiaryContainer to c.onTertiaryContainer
         EstadoSincronizacion.RECHAZADA -> c.errorContainer to c.onErrorContainer
     }
     TarjetaGrupo {
-        Column(Modifier.padding(Espaciado.InternoTarjeta), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(
+            Modifier.padding(Espaciado.InternoTarjeta).animateContentSize(),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     when (r.estado) {
@@ -248,11 +305,24 @@ private fun TarjetaRevision(r: Revision, onReintentar: () -> Unit) {
                 Text(r.folio, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 EtiquetaEstado(r.estado.etiqueta, fondo, tinta)
             }
-            Text("${r.cliente} · técnico: ${r.tecnico}", style = MaterialTheme.typography.bodyMedium)
+            Text(r.cliente, style = MaterialTheme.typography.titleSmall)
+            if (r.clienteCorreo.isNotBlank() || r.clienteTelefono.isNotBlank()) {
+                Text(
+                    listOf(r.clienteCorreo, r.clienteTelefono).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant
+                )
+            }
+            Text("Técnico: ${r.tecnico}", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            val marca = r.dispositivo.marca.ifBlank { r.dispositivo.fabricante }.replaceFirstChar { it.titlecase() }
             Text(
-                "$fecha · ${r.dispositivo.fabricante} ${r.dispositivo.modelo} · Android ${r.dispositivo.versionAndroid}",
-                style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant
+                "$marca · ${r.dispositivo.modelo} · Android ${r.dispositivo.versionAndroid}",
+                style = MaterialTheme.typography.bodyMedium
             )
+            LineaFecha("Registrada", fecha)
+            r.ultimoEnvioEpochMs?.let {
+                LineaFecha(if (r.estado == EstadoSincronizacion.SINCRONIZADA) "Enviada" else "Último intento de envío", formato.format(Date(it)))
+            }
+            r.sincronizadaEpochMs?.let { LineaFecha("Confirmada por el servidor", formato.format(Date(it))) }
             val conteo = r.pruebas.groupingBy { it.resultado }.eachCount()
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 ResultadoPrueba.entries.filter { it in conteo }.forEach { res ->
@@ -270,6 +340,52 @@ private fun TarjetaRevision(r: Revision, onReintentar: () -> Unit) {
             if (r.estado == EstadoSincronizacion.RECHAZADA) {
                 TextButton(onClick = onReintentar) { Text("Reintentar envío") }
             }
+            val ficha = r.dispositivo.ficha
+            if (ficha.isNotEmpty()) {
+                TextButton(onClick = { abierta = !abierta }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                    Text(if (abierta) "Ocultar ficha del teléfono" else "Ficha del teléfono")
+                    Spacer(Modifier.width(4.dp))
+                    Icon(Icons.Outlined.ExpandMore, contentDescription = null, modifier = Modifier.rotate(giro))
+                }
+                AnimatedVisibility(
+                    visible = abierta,
+                    enter = expandVertically(tween(300)) + fadeIn(tween(300)),
+                    exit = shrinkVertically(tween(250)) + fadeOut(tween(200))
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FichaTecnica.agrupar(ficha).forEach { (grupo, datos) ->
+                            Text(grupo, style = MaterialTheme.typography.labelLarge, color = c.primary)
+                            datos.forEach { d ->
+                                Row(Modifier.fillMaxWidth()) {
+                                    Text(d.nombre, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.weight(0.45f))
+                                    Text(d.valor, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.55f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun LineaFecha(etiqueta: String, valor: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("$etiqueta: $valor", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Las tarjetas entran deslizándose, escalonadas según su posición (solo la primera vez). */
+@Composable
+private fun EntradaAnimada(indice: Int, contenido: @Composable () -> Unit) {
+    var visible by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible = true }
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(300, delayMillis = (indice * 60).coerceAtMost(300))) +
+            slideInVertically(tween(300, delayMillis = (indice * 60).coerceAtMost(300))) { it / 4 }
+    ) { contenido() }
 }

@@ -22,10 +22,13 @@ import com.example.sensorcheck.domain.diagnostico.IdPrueba
 import com.example.sensorcheck.domain.diagnostico.ResultadoEvaluado
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import com.example.sensorcheck.domain.dispositivo.TipoBiometrico
 import com.example.sensorcheck.domain.model.OrientacionCamara
 import com.example.sensorcheck.domain.repository.CameraRepository
 import com.example.sensorcheck.domain.repository.SensorRepository
 import com.example.sensorcheck.domain.sensors.CatalogoSensores
+import com.example.sensorcheck.ui.components.CabeceraPrueba
+import com.example.sensorcheck.ui.diagnostico.iconoPrueba
 
 /**
  * Lo que un ejecutor necesita para correr una prueba. [terminar] solo
@@ -51,6 +54,12 @@ class ContextoEjecucion(
         CatalogoPruebas.noEjecutada(definicion.id, "Cancelada por el usuario durante la ejecución")
     )
 }
+
+/**
+ * Acción para pausar el diagnóstico guiado desde una prueba en curso.
+ * null = prueba individual (sin diagnóstico que pausar).
+ */
+val LocalPausarDiagnostico = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** Estrategia de ejecución de una prueba (GoF: Strategy). */
 typealias EjecutorPrueba = @Composable (ContextoEjecucion) -> Unit
@@ -80,6 +89,8 @@ object Ejecutores {
         IdPrueba.ALMACENAMIENTO -> { ctx -> PruebaAlmacenamiento(ctx) }
         IdPrueba.RAM -> { ctx -> PruebaRam(ctx) }
         IdPrueba.BOTONES -> { ctx -> PruebaBotones(ctx) }
+        IdPrueba.HUELLA -> { ctx -> PruebaBiometria(ctx, TipoBiometrico.HUELLA) }
+        IdPrueba.ROSTRO -> { ctx -> PruebaBiometria(ctx, TipoBiometrico.ROSTRO) }
     }
 }
 
@@ -94,7 +105,7 @@ fun ColumnaPrueba(ctx: ContextoEjecucion, contenido: @Composable ColumnScope.() 
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(ctx.definicion.nombre, style = MaterialTheme.typography.headlineSmall)
+        CabeceraPrueba(iconoPrueba(ctx.definicion.id), ctx.definicion.nombre, ctx.definicion.componente)
         contenido()
     }
 }
@@ -132,6 +143,7 @@ fun MarcoPrueba(
     contenido: @Composable BoxScope.() -> Unit
 ) {
     var confirmar by remember { mutableStateOf(false) }
+    val pausar = LocalPausarDiagnostico.current
 
     Dialog(
         onDismissRequest = { confirmar = true },
@@ -179,6 +191,16 @@ fun MarcoPrueba(
                                 onClick = { confirmar = false; onFallo() },
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text(opcionFallo) }
+                        }
+                        if (pausar != null) {
+                            FilledTonalButton(
+                                onClick = { confirmar = false; pausar() },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Pausar diagnóstico") }
+                            Text(
+                                "Al pausar, esta prueba no se registra y el diagnóstico continuará desde aquí.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         }
                     }
                 },

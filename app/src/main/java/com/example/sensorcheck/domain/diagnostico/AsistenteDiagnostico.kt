@@ -55,3 +55,6 @@ data class SesionDiagnostico(
 fun ultimoResultado(registros: List<RegistroDiagnostico>, prueba: IdPrueba): RegistroDiagnostico? =
     registros.filter { it.prueba == prueba && it.resultado != ResultadoPrueba.NO_EJECUTADO }
         .maxByOrNull { it.fechaEpochMs }
+
+/** Diagnóstico guiado detenido a mitad, para reanudarlo en la misma prueba. */
+data class SesionPausada(val sesion: SesionDiagnostico, val pausadaEpochMs: Long)

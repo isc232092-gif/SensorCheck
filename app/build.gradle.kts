@@ -1,7 +1,17 @@
 
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+// La clave del dispositivo se lee de local.properties (ignorado por git) o de
+// la variable de entorno SENSORCHECK_CLAVE, para no dejarla en el repositorio.
+val claveServidor: String = run {
+    val props = Properties()
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { props.load(it) }
+    props.getProperty("sensorcheck.clave") ?: System.getenv("SENSORCHECK_CLAVE") ?: ""
 }
 
 android {
@@ -17,6 +27,8 @@ android {
 
         testInstrumentationRunner =
             "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "CLAVE_SERVIDOR", "\"$claveServidor\"")
     }
 
     buildTypes {
@@ -34,6 +46,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -52,6 +65,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     // Sincronización de revisiones en segundo plano cuando vuelve la red
     implementation(libs.androidx.work.runtime.ktx)
+    // Lectores biométricos (huella, rostro, iris) y prueba con BiometricPrompt
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.fragment.ktx)
 
     testImplementation(libs.junit)
     // org.json real para probar la serialización en la JVM (en Android es parte del sistema)

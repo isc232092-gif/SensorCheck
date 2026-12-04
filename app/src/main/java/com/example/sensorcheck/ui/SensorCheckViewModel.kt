@@ -15,7 +15,12 @@ import com.example.sensorcheck.domain.model.HardwareInfo
 import com.example.sensorcheck.domain.repository.CameraRepository
 import com.example.sensorcheck.domain.repository.DeviceRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -58,6 +63,18 @@ class SensorCheckViewModel(
     /** null = seguir el tema del sistema. */
     val modoOscuro: StateFlow<Boolean?> = _modoOscuro.asStateFlow()
 
+    /**
+     * Memoria, almacenamiento y batería releídos cada 2 s mientras alguien
+     * los observa (la pestaña Hardware visible y la app en primer plano).
+     */
+    val hardwareEnVivo: StateFlow<HardwareInfo?> = flow {
+        while (true) {
+            emit(hardwareRepository.obtenerHardware())
+            delay(INTERVALO_EN_VIVO_MS)
+        }
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     init {
         cargarDatos()
     }
@@ -85,3 +102,5 @@ class SensorCheckViewModel(
         }
     }
 }
+
+const val INTERVALO_EN_VIVO_MS = 2_000L

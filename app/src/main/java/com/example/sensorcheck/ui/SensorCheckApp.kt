@@ -10,6 +10,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.sensorcheck.domain.model.HardwareInfo
+import kotlinx.coroutines.flow.StateFlow
 import com.example.sensorcheck.ui.device.DeviceInfoScreen
 import com.example.sensorcheck.ui.device.HardwareSectionScreen
 import com.example.sensorcheck.ui.diagnostico.DiagnosticoSeccion
@@ -27,7 +30,8 @@ import com.example.sensorcheck.ui.sensors.SensoresSeccion
 fun SensorCheckApp(
     estado: EstadoCarga,
     modoOscuro: Boolean,
-    onCambiarTema: () -> Unit
+    onCambiarTema: () -> Unit,
+    hardwareEnVivo: StateFlow<HardwareInfo?>
 ) {
 
     var destino by rememberSaveable { mutableStateOf(Destino.entries.first()) }
@@ -102,7 +106,8 @@ fun SensorCheckApp(
                     when (destino) {
                         Destino.RESUMEN -> DeviceInfoScreen(info = datos.dispositivo)
                         Destino.HARDWARE -> HardwareSectionScreen(
-                            hardware = datos.hardware,
+                            // Solo se relee mientras esta pestaña está visible
+                            hardware = hardwareEnVivo.collectAsStateWithLifecycle().value ?: datos.hardware,
                             cpuPantalla = datos.cpuPantalla,
                             camaras = datos.camaras
                         )

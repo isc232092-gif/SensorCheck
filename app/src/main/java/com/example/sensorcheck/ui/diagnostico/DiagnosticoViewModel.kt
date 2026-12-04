@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.sensorcheck.data.device.AndroidCameraRepository
+import android.os.Build
+import com.example.sensorcheck.data.device.LectorFichaTecnica
 import com.example.sensorcheck.data.revision.ServiciosRevision
 import com.example.sensorcheck.domain.revision.ConstructorRevision
 import com.example.sensorcheck.domain.revision.DatosDispositivo
@@ -14,6 +16,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import com.example.sensorcheck.data.diagnostico.AndroidCompatibilidadPruebas
 import com.example.sensorcheck.data.diagnostico.HistorialDiagnosticoArchivo
+import com.example.sensorcheck.data.diagnostico.SesionPausadaArchivo
+import com.example.sensorcheck.domain.diagnostico.SesionPausada
 import com.example.sensorcheck.data.sensors.AndroidSensorRepository
 import com.example.sensorcheck.domain.diagnostico.CatalogoPruebas
 import com.example.sensorcheck.domain.diagnostico.Compatibilidad
@@ -88,6 +92,11 @@ class DiagnosticoViewModel(application: Application) : AndroidViewModel(applicat
     var contactosDeclarados = 1
         private set
 
+    private val pausas = SesionPausadaArchivo(application)
+    private val _pausada = MutableStateFlow<SesionPausada?>(null)
+    /** Diagnóstico detenido a mitad (pausado o interrumpido al cerrar la app). */
+    val pausada: StateFlow<SesionPausada?> = _pausada.asStateFlow()
+
     private val revisiones = ServiciosRevision.repositorio(application)
     private val configServidor = ServiciosRevision.configuracion(application)
     val dispositivoActual: DatosDispositivo by lazy { ServiciosRevision.dispositivoActual(application) }
@@ -107,6 +116,10 @@ class DiagnosticoViewModel(application: Application) : AndroidViewModel(applicat
 
     fun cargar() {
         viewModelScope.launch { revisiones.cargar() }
+        viewModelScope.launch {
+            val p = withContext(Dispatchers.IO) { pausas.leer() }
+            if (_sesion.value == null) _pausada.value = p
+        }
         viewModelScope.launch {
             val (compat, registros) = withContext(Dispatchers.Default) {
                 contactosDeclarados = compatibilidad.contactosDeclarados()
@@ -129,9 +142,54 @@ class DiagnosticoViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun volverAlInicio() {
+        // Salir o finalizar un diagnóstico en curso descarta su progreso guardado
+        if (_sesion.value != null) descartarPausa()
         _resultado.value = null
         _sesion.value = null
         _pantalla.value = PantallaDiagnostico.Inicio
+    }
+
+    // ---- Pausa ----
+
+    /**
+     * Detiene el diagnóstico guiado y lo guarda en el teléfono. Si la prueba
+     * actual ya tiene resultado se conserva; si estaba en curso, no se registra
+     * y al reanudar se vuelve a empezar esa misma prueba.
+     */
+    fun pausarSesion() {
+        var s = _sesion.value ?: return
+        _resultado.value?.let { s = s.registrar(it) }
+        _resultado.value = null
+        _sesion.value = null
+        if (s.terminada) {
+            _sesion.value = s
+            _pantalla.value = PantallaDiagnostico.Asistente
+            return
+        }
+        val p = SesionPausada(s, System.currentTimeMillis())
+        _pausada.value = p
+        viewModelScope.launch(Dispatchers.IO) { pausas.guardar(p) }
+        _pantalla.value = PantallaDiagnostico.Inicio
+    }
+
+    fun reanudarSesion() {
+        val p = _pausada.value ?: return
+        _pausada.value = null
+        _resultado.value = null
+        _sesion.value = p.sesion
+        _pantalla.value = PantallaDiagnostico.Asistente
+    }
+
+    fun descartarPausa() {
+        _pausada.value = null
+        viewModelScope.launch(Dispatchers.IO) { pausas.borrar() }
+    }
+
+    /** Guarda el avance tras cada prueba: si se cierra la app, se puede reanudar. */
+    private fun guardarAvance(s: SesionDiagnostico) {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (s.terminada) pausas.borrar() else pausas.guardar(SesionPausada(s, System.currentTimeMillis()))
+        }
     }
 
     // ---- Revisiones (RF-10, RF-12) ----
@@ -155,6 +213,15 @@ class DiagnosticoViewModel(application: Application) : AndroidViewModel(applicat
 
     fun tecnicoRecordado(): String = configServidor.leer().tecnico
 
+    private fun dispositivoConFicha(): DatosDispositivo {
+        val base = dispositivoActual
+        val ficha = runCatching { LectorFichaTecnica(getApplication()).leer() }.getOrDefault(emptyList())
+        return base.copy(
+            marca = Build.BRAND.orEmpty(),
+            ficha = ficha
+        )
+    }
+
     /**
      * Guarda la sesión terminada como revisión (primero en el teléfono) y
      * programa su envío. @return errores de validación por campo.
@@ -167,18 +234,21 @@ class DiagnosticoViewModel(application: Application) : AndroidViewModel(applicat
         val existe = revisiones.revisiones.value.any { it.folio.equals(formulario.folio.trim(), ignoreCase = true) }
         if (existe) return mapOf("folio" to "Ya hay una revisión con este folio en el teléfono")
 
-        val revision = ConstructorRevision.crear(
-            id = UUID.randomUUID().toString(),
-            formulario = formulario,
-            fechaEpochMs = System.currentTimeMillis(),
-            dispositivo = dispositivoActual,
-            cola = s.cola,
-            resultados = s.resultados,
-            versionApp = ServiciosRevision.versionApp(getApplication())
-        )
+        val fecha = System.currentTimeMillis()
         _sesionesRegistradas.value = _sesionesRegistradas.value + s.id
         configServidor.recordarTecnico(formulario.tecnico)
         viewModelScope.launch {
+            // Ficha técnica completa en el momento de la revisión
+            val dispositivo = withContext(Dispatchers.Default) { dispositivoConFicha() }
+            val revision = ConstructorRevision.crear(
+                id = UUID.randomUUID().toString(),
+                formulario = formulario,
+                fechaEpochMs = fecha,
+                dispositivo = dispositivo,
+                cola = s.cola,
+                resultados = s.resultados,
+                versionApp = ServiciosRevision.versionApp(getApplication())
+            )
             revisiones.guardar(revision)
             ServiciosRevision.programarSincronizacion(getApplication())
         }
@@ -217,6 +287,7 @@ class DiagnosticoViewModel(application: Application) : AndroidViewModel(applicat
             elemento(id)?.ejecutable == true
         }
         if (sesion.cola.isEmpty()) return
+        descartarPausa()
         _resultado.value = null
         _sesion.value = sesion
         _pantalla.value = PantallaDiagnostico.Asistente
@@ -250,7 +321,9 @@ class DiagnosticoViewModel(application: Application) : AndroidViewModel(applicat
         val sesion = _sesion.value ?: return
         val evaluado = _resultado.value ?: return
         _resultado.value = null
-        _sesion.value = sesion.registrar(evaluado)
+        val siguiente = sesion.registrar(evaluado)
+        _sesion.value = siguiente
+        guardarAvance(siguiente)
     }
 
     fun omitirActual() {
