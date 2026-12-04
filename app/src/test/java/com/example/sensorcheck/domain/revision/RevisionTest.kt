@@ -112,7 +112,7 @@ class RevisionJsonTest {
         val original = revision()
         val guardada = RevisionJson.aLocal(original).apply {
             getJSONArray("pruebas").put(
-                JSONObject().put("prueba", "HUELLA").put("nombre", "Lector de huella").put("resultado", "CORRECTO")
+                JSONObject().put("prueba", "PRUEBA_RETIRADA").put("nombre", "Prueba retirada").put("resultado", "CORRECTO")
                     .put("evidencia", org.json.JSONArray()).put("recomendacion", "")
             )
         }

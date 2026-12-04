@@ -257,4 +257,6 @@ fun iconoPrueba(id: IdPrueba): ImageVector = when (id) {
     IdPrueba.ALMACENAMIENTO -> Icons.Outlined.Storage
     IdPrueba.RAM -> Icons.Outlined.Memory
     IdPrueba.BOTONES -> Icons.Outlined.SmartButton
+    IdPrueba.HUELLA -> Icons.Outlined.Fingerprint
+    IdPrueba.ROSTRO -> Icons.Outlined.Face
 }
