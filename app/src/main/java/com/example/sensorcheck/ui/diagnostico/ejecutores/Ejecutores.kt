@@ -22,7 +22,6 @@ import com.example.sensorcheck.domain.diagnostico.IdPrueba
 import com.example.sensorcheck.domain.diagnostico.ResultadoEvaluado
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import com.example.sensorcheck.domain.dispositivo.TipoBiometrico
 import com.example.sensorcheck.domain.model.OrientacionCamara
 import com.example.sensorcheck.domain.repository.CameraRepository
 import com.example.sensorcheck.domain.repository.SensorRepository
@@ -89,8 +88,6 @@ object Ejecutores {
         IdPrueba.ALMACENAMIENTO -> { ctx -> PruebaAlmacenamiento(ctx) }
         IdPrueba.RAM -> { ctx -> PruebaRam(ctx) }
         IdPrueba.BOTONES -> { ctx -> PruebaBotones(ctx) }
-        IdPrueba.HUELLA -> { ctx -> PruebaBiometria(ctx, TipoBiometrico.HUELLA) }
-        IdPrueba.ROSTRO -> { ctx -> PruebaBiometria(ctx, TipoBiometrico.ROSTRO) }
     }
 }
 

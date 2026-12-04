@@ -5,10 +5,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Vibrator
 import android.os.VibratorManager
-import com.example.sensorcheck.data.device.LectorBiometria
 import com.example.sensorcheck.domain.diagnostico.Compatibilidad
 import com.example.sensorcheck.domain.diagnostico.IdPrueba
-import com.example.sensorcheck.domain.dispositivo.TipoBiometrico
 import com.example.sensorcheck.domain.model.OrientacionCamara
 import com.example.sensorcheck.domain.repository.CameraRepository
 import com.example.sensorcheck.domain.repository.CompatibilidadPruebasRepository
@@ -63,15 +61,6 @@ class AndroidCompatibilidadPruebas(
         IdPrueba.GPS -> caracteristica(PackageManager.FEATURE_LOCATION_GPS, "El dispositivo no declara GPS.")
 
         IdPrueba.BATERIA, IdPrueba.ALMACENAMIENTO, IdPrueba.RAM, IdPrueba.BOTONES -> Compatibilidad.Compatible
-        IdPrueba.HUELLA ->
-            if (TipoBiometrico.HUELLA in LectorBiometria.leer(app).tipos) Compatibilidad.Compatible
-            else Compatibilidad.NoCompatible("El dispositivo no declara lector de huella.")
-        IdPrueba.ROSTRO ->
-            if (TipoBiometrico.ROSTRO in LectorBiometria.leer(app).tipos) Compatibilidad.Compatible
-            else Compatibilidad.NoCompatible(
-                "El dispositivo no declara reconocimiento facial biométrico (Android 10+). " +
-                    "Los desbloqueos faciales que no usan la biometría de Android no pueden probarse."
-            )
     }
 
     override fun contactosDeclarados(): Int = when {

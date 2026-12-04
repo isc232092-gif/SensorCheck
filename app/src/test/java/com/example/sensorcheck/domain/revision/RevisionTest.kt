@@ -90,6 +90,18 @@ class RevisionJsonTest {
         assertEquals(original, copia)
     }
 
+    @Test fun pruebasQueYaNoExisten_seOmitenAlCargar() {
+        val original = revision()
+        val guardada = RevisionJson.aLocal(original).apply {
+            getJSONArray("pruebas").put(
+                JSONObject().put("prueba", "HUELLA").put("nombre", "Lector de huella").put("resultado", "CORRECTO")
+                    .put("evidencia", org.json.JSONArray()).put("recomendacion", "")
+            )
+        }
+        val r = RevisionJson.desdeLocal(JSONObject(guardada.toString()))
+        assertEquals(original.pruebas, r.pruebas)
+    }
+
     @Test fun revisionGuardadaAntesDeLosCamposNuevos_sigueCargando() {
         val antigua = RevisionJson.aLocal(revision()).apply {
             remove("clienteCorreo"); remove("clienteTelefono"); remove("ultimoEnvio")
