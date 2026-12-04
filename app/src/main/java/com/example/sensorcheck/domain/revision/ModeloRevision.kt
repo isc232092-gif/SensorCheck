@@ -88,17 +88,47 @@ object ConstructorRevision {
     const val MAX_TEXTO_CORTO = 120
     const val MAX_OBSERVACIONES = 2_000
     private val FOLIO_VALIDO = Regex("^[A-Za-z0-9][A-Za-z0-9_-]{2,39}$")
-    /** Mismas reglas que web/src/dominio.js (CORREO y TELEFONO). */
-    private val CORREO_VALIDO = Regex("""^[^\s@]+@[^\s@]+\.[^\s@]{2,}$""")
-    private val TELEFONO_CARACTERES = Regex("""^\+?[0-9 ()-]+$""")
+    /** Nombre del cliente: letras (con acentos), espacios, punto, apóstrofo y guion. */
+    const val MAX_NOMBRE_CLIENTE = 50
+    private val NOMBRE_VALIDO = Regex("""^[\p{L} .'-]+$""")
+    /**
+     * Correo de cualquier proveedor (gmail.com, hotmail.com, outlook.com, empresa.com.mx…).
+     * Es más estricto que el servidor (web/src/dominio.js), así que todo lo que pasa aquí lo acepta.
+     */
+    private val CORREO_VALIDO = Regex("""^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$""")
     const val MAX_CORREO = 120
+    /** Dominios sugeridos al escribir el correo; se acepta cualquier otro dominio válido. */
+    val DOMINIOS_CORREO = listOf("gmail.com", "hotmail.com", "outlook.com", "yahoo.com", "icloud.com", "live.com.mx")
+    /** Número de 10 dígitos (sin lada internacional). */
+    const val DIGITOS_TELEFONO = 10
+
+    /** Lo que se permite escribir en el nombre: caracteres válidos y hasta 50. */
+    fun limpiarNombre(nombre: String): String =
+        nombre.filter { it.isLetter() || it in " .'-" }.replace(Regex(" {2,}"), " ").take(MAX_NOMBRE_CLIENTE)
+
+    /** Lo que se permite escribir en el correo: sin espacios, en minúsculas y hasta 120. */
+    fun limpiarCorreo(correo: String): String = correo.filterNot { it.isWhitespace() }.lowercase(Locale.ROOT).take(MAX_CORREO)
+
+    /** Lo que se permite escribir en el teléfono: solo dígitos y hasta 10. */
+    fun limpiarTelefono(telefono: String): String = telefono.filter { it.isDigit() }.take(DIGITOS_TELEFONO)
+
+    fun nombreValido(nombre: String): Boolean = nombre.trim().let { it.length in 2..MAX_NOMBRE_CLIENTE && NOMBRE_VALIDO.matches(it) }
 
     fun correoValido(correo: String): Boolean = correo.trim().let { it.length <= MAX_CORREO && CORREO_VALIDO.matches(it) }
 
-    /** De 7 a 15 dígitos; se permiten +, espacios, guiones y paréntesis. */
-    fun telefonoValido(telefono: String): Boolean {
-        val t = telefono.trim()
-        return t.length <= 25 && TELEFONO_CARACTERES.matches(t) && t.count { it.isDigit() } in 7..15
+    /** Exactamente 10 dígitos. */
+    fun telefonoValido(telefono: String): Boolean = telefono.trim().let { t -> t.length == DIGITOS_TELEFONO && t.all { it.isDigit() } }
+
+    /**
+     * Sugerencias de correo completo para lo escrito: «ana» o «ana@g» → «ana@gmail.com»…
+     * Vacío si aún no hay usuario o el correo ya tiene un dominio completo sugerido.
+     */
+    fun sugerenciasCorreo(correo: String): List<String> {
+        val usuario = correo.substringBefore('@')
+        if (usuario.isEmpty()) return emptyList()
+        val dominio = if ('@' in correo) correo.substringAfter('@') else ""
+        if (dominio in DOMINIOS_CORREO) return emptyList()
+        return DOMINIOS_CORREO.filter { it.startsWith(dominio) }.map { "$usuario@$it" }
     }
 
     /** Errores por campo; vacío si el formulario es válido. Mismas reglas que valida el servidor. */
@@ -107,11 +137,12 @@ object ConstructorRevision {
             put("folio", "De 3 a 40 caracteres: letras, números, guion o guion bajo")
         }
         if (f.cliente.isBlank()) put("cliente", "Indica el nombre del cliente")
-        else if (f.cliente.trim().length > MAX_TEXTO_CORTO) put("cliente", "Máximo $MAX_TEXTO_CORTO caracteres")
+        else if (f.cliente.trim().length > MAX_NOMBRE_CLIENTE) put("cliente", "Máximo $MAX_NOMBRE_CLIENTE letras")
+        else if (!nombreValido(f.cliente)) put("cliente", "Solo letras y espacios (mínimo 2)")
         if (f.clienteCorreo.isBlank()) put("clienteCorreo", "Indica el correo del cliente")
-        else if (!correoValido(f.clienteCorreo)) put("clienteCorreo", "Correo no válido (ej.: nombre@dominio.com)")
+        else if (!correoValido(f.clienteCorreo)) put("clienteCorreo", "Correo no válido (ej.: nombre@gmail.com)")
         if (f.clienteTelefono.isBlank()) put("clienteTelefono", "Indica el número del cliente")
-        else if (!telefonoValido(f.clienteTelefono)) put("clienteTelefono", "De 7 a 15 dígitos; se permiten +, espacios y guiones")
+        else if (!telefonoValido(f.clienteTelefono)) put("clienteTelefono", "Debe tener exactamente $DIGITOS_TELEFONO dígitos")
         if (f.tecnico.isBlank()) put("tecnico", "Indica el técnico responsable")
         else if (f.tecnico.trim().length > MAX_TEXTO_CORTO) put("tecnico", "Máximo $MAX_TEXTO_CORTO caracteres")
         if (f.observaciones.length > MAX_OBSERVACIONES) put("observaciones", "Máximo $MAX_OBSERVACIONES caracteres")
@@ -149,7 +180,7 @@ object ConstructorRevision {
             cliente = formulario.cliente.trim(),
             tecnico = formulario.tecnico.trim(),
             observaciones = formulario.observaciones.trim(),
-            clienteCorreo = formulario.clienteCorreo.trim(),
+            clienteCorreo = formulario.clienteCorreo.trim().lowercase(Locale.ROOT),
             clienteTelefono = formulario.clienteTelefono.trim(),
             fechaEpochMs = fechaEpochMs,
             dispositivo = dispositivo,

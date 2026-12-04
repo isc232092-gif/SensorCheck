@@ -42,7 +42,10 @@ const FOLIO = /^[A-Za-z0-9][A-Za-z0-9_-]{2,39}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_TEXTO_CORTO = 120;
 const MAX_OBSERVACIONES = 2000;
-/** Mismas reglas que ConstructorRevision.correoValido / telefonoValido en la app. */
+/**
+ * Reglas mínimas del servidor. La app es más estricta (nombre ≤ 50 letras, teléfono de
+ * 10 dígitos, correo con dominio válido); aquí se aceptan también revisiones anteriores.
+ */
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAX_CORREO = 120;
 const TELEFONO = /^\+?[0-9 ()-]+$/;
