@@ -12,7 +12,6 @@ const PRUEBAS = [
   'VIBRACION',
   'WIFI', 'BLUETOOTH', 'GPS',
   'BATERIA', 'ALMACENAMIENTO', 'RAM', 'BOTONES',
-  'HUELLA', 'ROSTRO',
 ];
 
 /** Mismas etiquetas que ResultadoPrueba en la app. */

@@ -1,7 +1,5 @@
 package com.example.sensorcheck.domain.diagnostico
 
-import com.example.sensorcheck.domain.dispositivo.InfoBiometrica
-import com.example.sensorcheck.domain.dispositivo.TipoBiometrico
 import com.example.sensorcheck.domain.dispositivo.textoRegistro
 import java.util.Locale
 import kotlin.math.log10
@@ -334,85 +332,3 @@ object EvaluadorConectividad {
     private fun siNo(b: Boolean) = if (b) "sí" else "no"
 }
 
-/** Cómo se sabe qué lector produjo la autenticación. */
-enum class VerificacionLector(val texto: String) {
-    /** Android usó solo ese lector (FingerprintManager, o el único lector del equipo). */
-    SISTEMA("Android confirmó el lector usado"),
-    /** El diálogo del sistema no indica el lector: lo confirmó el usuario. */
-    USUARIO("Android no indica qué lector se usó; lo confirmó el usuario")
-}
-
-/** Lo observado durante una prueba biométrica. */
-data class IntentosBiometria(
-    /** null = aún no hubo autenticación correcta con el lector probado. */
-    val verificacion: VerificacionLector? = null,
-    /** Lecturas que el sensor captó pero no coincidieron con los datos registrados. */
-    val noReconocidos: Int = 0,
-    /** Avisos del lector (sensor sucio, dedo movido…): prueban que el sensor responde. */
-    val avisos: List<String> = emptyList(),
-    /** Errores informados por Android, ya traducidos. */
-    val errores: List<String> = emptyList(),
-    /** El sensor dejó de responder (ERROR_HW_UNAVAILABLE / ERROR_HW_NOT_PRESENT). */
-    val sensorSinRespuesta: Boolean = false,
-    /** Demasiados intentos: Android bloqueó la biometría temporalmente. */
-    val bloqueado: Boolean = false,
-    /** Autenticaciones que el usuario indicó haber hecho con otro lector (no cuentan). */
-    val conOtroLector: Int = 0
-) {
-    val autenticado: Boolean get() = verificacion != null
-}
-
-/**
- * Cada lector (huella, rostro) se prueba por separado. Solo una autenticación
- * real con ese lector aprueba: que Android lo declare no demuestra que funcione.
- */
-object EvaluadorBiometria {
-
-    fun idPara(tipo: TipoBiometrico): IdPrueba = when (tipo) {
-        TipoBiometrico.HUELLA -> IdPrueba.HUELLA
-        TipoBiometrico.ROSTRO, TipoBiometrico.IRIS -> IdPrueba.ROSTRO
-    }
-
-    fun evaluar(
-        tipo: TipoBiometrico,
-        info: InfoBiometrica,
-        intentos: IntentosBiometria,
-        usuarioReportaFallo: Boolean
-    ): ResultadoEvaluado {
-        val id = idPara(tipo)
-        val evidencia = mutableListOf(
-            "Lector probado: ${tipo.nombre}",
-            "Lectores declarados: ${info.descripcionTipos()}",
-            "Datos registrados en este lector: ${textoRegistro(info.registrado(tipo))}",
-            "Estado biométrico (clase 3): ${info.fuerte.etiqueta}",
-            "Estado biométrico (clase 2): ${info.debil.etiqueta}"
-        )
-        if (intentos.noReconocidos > 0) evidencia += "Lecturas no reconocidas: ${intentos.noReconocidos}"
-        if (intentos.conOtroLector > 0) evidencia += "Autenticaciones con otro lector (no cuentan): ${intentos.conOtroLector}"
-        intentos.avisos.distinct().forEach { evidencia += "Aviso del lector: $it" }
-        intentos.errores.distinct().forEach { evidencia += "Error informado: $it" }
-
-        val verificacion = intentos.verificacion
-        return when {
-            tipo !in info.tipos -> res(id, ResultadoPrueba.NO_COMPATIBLE, evidencia)
-            verificacion != null -> res(
-                id, ResultadoPrueba.CORRECTO,
-                evidencia + "Autenticación correcta con ${tipo.nombre.lowercase()}" + verificacion.texto
-            )
-            usuarioReportaFallo -> res(
-                id, ResultadoPrueba.FALLO,
-                evidencia + "El usuario indicó que el lector no reconoce sus datos registrados o no responde"
-            )
-            intentos.sensorSinRespuesta -> res(id, ResultadoPrueba.SIN_RESPUESTA, evidencia)
-            intentos.bloqueado -> res(
-                id, ResultadoPrueba.INDETERMINADO,
-                evidencia + "Android bloqueó la biometría por demasiados intentos"
-            )
-            info.registrado(tipo) == false -> res(
-                id, ResultadoPrueba.INDETERMINADO,
-                evidencia + "No hay datos registrados en este lector: no se pudo autenticar"
-            )
-            else -> res(id, ResultadoPrueba.INDETERMINADO, evidencia)
-        }
-    }
-}

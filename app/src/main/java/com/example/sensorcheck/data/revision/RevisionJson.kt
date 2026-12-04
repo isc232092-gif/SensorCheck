@@ -93,11 +93,14 @@ object RevisionJson {
                     List(a.length()) { i -> a.getJSONObject(i).let { DatoFicha(it.getString("grupo"), it.getString("nombre"), it.getString("valor")) } }
                 }.orEmpty()
             ),
-            pruebas = List(pruebas.length()) { i ->
+            // Las pruebas que ya no existen en la app (p. ej. HUELLA y ROSTRO) se omiten
+            // para que la revisión siga cargando y pueda reenviarse.
+            pruebas = (0 until pruebas.length()).mapNotNull { i ->
                 val p = pruebas.getJSONObject(i)
+                val id = IdPrueba.entries.firstOrNull { it.name == p.getString("prueba") } ?: return@mapNotNull null
                 val ev = p.getJSONArray("evidencia")
                 ResultadoRevision(
-                    prueba = IdPrueba.valueOf(p.getString("prueba")),
+                    prueba = id,
                     nombre = p.getString("nombre"),
                     resultado = ResultadoPrueba.valueOf(p.getString("resultado")),
                     evidencia = List(ev.length()) { ev.getString(it) },
