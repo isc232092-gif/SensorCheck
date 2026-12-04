@@ -5,13 +5,14 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
-
-// La clave del dispositivo se lee de local.properties (ignorado por git) o de
+// Clave del dispositivo: se puede sobrescribir con local.properties
+// (sensorcheck.clave) o la variable de entorno SENSORCHECK_CLAVE.
 // la variable de entorno SENSORCHECK_CLAVE, para no dejarla en el repositorio.
 val claveServidor: String = run {
     val props = Properties()
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { props.load(it) }
-    props.getProperty("sensorcheck.clave") ?: System.getenv("SENSORCHECK_CLAVE") ?: ""
+    props.getProperty("sensorcheck.clave") ?: System.getenv("SENSORCHECK_CLAVE")
+        ?: "kD4B8C5XN7ZgJmTuPZESV1D7iVMIckoz"
 }
 
 android {

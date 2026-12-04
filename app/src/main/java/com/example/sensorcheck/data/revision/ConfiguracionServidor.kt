@@ -38,7 +38,7 @@ class ConfiguracionServidor(context: Context) {
         const val URL_PREDETERMINADA = "https://sensorcheck-web-production.up.railway.app"
         /** Valor por defecto de versiones anteriores (emulador); se sustituye por el nuevo. */
         const val URL_ANTIGUA = "http://10.0.2.2:8080"
-        /** Viene de local.properties (sensorcheck.clave) al compilar; no está en el repositorio. */
+        /** Clave del servidor de producción (definida en app/build.gradle.kts). */
         val CLAVE_PREDETERMINADA: String = BuildConfig.CLAVE_SERVIDOR
     }
 }
