@@ -9,7 +9,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FactCheck
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -67,7 +70,8 @@ fun NuevaRevisionScreen(
     onGuardar: (DatosFormulario) -> Map<String, String>,
     onCancelar: () -> Unit
 ) {
-    var folio by rememberSaveable { mutableStateOf(folioSugerido) }
+    // El folio se genera automáticamente y no se puede editar
+    val folio by rememberSaveable { mutableStateOf(folioSugerido) }
     var cliente by rememberSaveable { mutableStateOf("") }
     var correo by rememberSaveable { mutableStateOf("") }
     var telefono by rememberSaveable { mutableStateOf("") }
@@ -97,20 +101,44 @@ fun NuevaRevisionScreen(
         }
         item(key = "campos") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Campo("Folio de revisión", folio, errores["folio"]) { folio = it }
+                OutlinedTextField(
+                    value = folio,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Folio de revisión") },
+                    leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
+                    isError = errores["folio"] != null,
+                    supportingText = { Text(errores["folio"] ?: "Generado automáticamente; no se puede editar") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 TituloSeccion("Datos del cliente")
                 Campo(
                     "Nombre del cliente", cliente, errores["cliente"], Icons.Outlined.Person,
-                    KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next)
-                ) { cliente = it }
+                    KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+                    ayuda = "${cliente.length} / ${ConstructorRevision.MAX_NOMBRE_CLIENTE} letras"
+                ) { cliente = ConstructorRevision.limpiarNombre(it) }
                 Campo(
                     "Correo del cliente", correo, errores["clienteCorreo"], Icons.Outlined.Email,
-                    KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next)
-                ) { correo = it.trim() }
+                    KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                    ayuda = "Ej.: nombre@gmail.com, nombre@hotmail.com o cualquier otro dominio"
+                ) { correo = ConstructorRevision.limpiarCorreo(it) }
+                val sugerencias = ConstructorRevision.sugerenciasCorreo(correo)
+                if (sugerencias.isNotEmpty()) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        sugerencias.forEach { s ->
+                            SuggestionChip(onClick = { correo = s }, label = { Text("@" + s.substringAfter('@')) })
+                        }
+                    }
+                }
                 Campo(
                     "Número del cliente", telefono, errores["clienteTelefono"], Icons.Outlined.Phone,
-                    KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next)
-                ) { telefono = it.take(25) }
+                    KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                    ayuda = "${telefono.length} / ${ConstructorRevision.DIGITOS_TELEFONO} dígitos"
+                ) { telefono = ConstructorRevision.limpiarTelefono(it) }
                 TituloSeccion("Revisión")
                 Campo("Técnico responsable", tecnico, errores["tecnico"]) { tecnico = it }
                 OutlinedTextField(
@@ -140,6 +168,7 @@ private fun Campo(
     error: String?,
     icono: ImageVector? = null,
     teclado: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+    ayuda: String? = null,
     onCambio: (String) -> Unit
 ) {
     OutlinedTextField(
@@ -148,7 +177,7 @@ private fun Campo(
         label = { Text(etiqueta) },
         leadingIcon = icono?.let { { Icon(it, contentDescription = null) } },
         isError = error != null,
-        supportingText = error?.let { { Text(it) } },
+        supportingText = (error ?: ayuda)?.let { { Text(it) } },
         singleLine = true,
         keyboardOptions = teclado,
         // El mensaje de error aparece y desaparece suavemente

@@ -19,7 +19,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 private val DISPOSITIVO = DatosDispositivo("abc123def", "Google", "Pixel 8", "15", 35)
-private val FORM = DatosFormulario("SC-0001", "Cliente Demo", "Técnico Uno", "Pantalla rayada", "cliente@ejemplo.com", "55 1234 5678")
+private val FORM = DatosFormulario("SC-0001", "Cliente Demo", "Técnico Uno", "Pantalla rayada", "cliente@ejemplo.com", "5512345678")
 
 private fun revision(
     id: String = "r1",
@@ -58,15 +58,33 @@ class ConstructorRevisionTest {
         listOf("ana@", "ana@dominio", "a b@dominio.com", "@dominio.com").forEach {
             assertTrue(it, "clienteCorreo" in ConstructorRevision.validar(FORM.copy(clienteCorreo = it)))
         }
-        listOf("123", "55-12a4-5678", "1234567890123456").forEach {
+        listOf("ana@gmail.com", "Juan.Perez@hotmail.com", "x_y+1@outlook.com", "ventas@empresa.com.mx", "a@icloud.com").forEach {
+            assertTrue(it, ConstructorRevision.validar(FORM.copy(clienteCorreo = it)).isEmpty())
+        }
+        listOf("123", "55-12a4-5678", "551234567", "55123456789", "+52 (55) 1234-5678").forEach {
             assertTrue(it, "clienteTelefono" in ConstructorRevision.validar(FORM.copy(clienteTelefono = it)))
         }
-        listOf("5512345678", "+52 (55) 1234-5678").forEach {
-            assertTrue(it, ConstructorRevision.validar(FORM.copy(clienteTelefono = it)).isEmpty())
-        }
-        val r = ConstructorRevision.crear("r", FORM.copy(clienteCorreo = " ana@ejemplo.com "), 1L, DISPOSITIVO, listOf(IdPrueba.GPS), emptyMap(), "1")
-        assertEquals("ana@ejemplo.com", r.clienteCorreo)
-        assertEquals("55 1234 5678", r.clienteTelefono)
+        assertTrue(ConstructorRevision.validar(FORM.copy(clienteTelefono = "5512345678")).isEmpty())
+        val r = ConstructorRevision.crear("r", FORM.copy(clienteCorreo = " Ana@Gmail.com "), 1L, DISPOSITIVO, listOf(IdPrueba.GPS), emptyMap(), "1")
+        assertEquals("ana@gmail.com", r.clienteCorreo)
+        assertEquals("5512345678", r.clienteTelefono)
+    }
+
+    @Test fun nombreDelCliente_hasta50Letras() {
+        assertTrue(ConstructorRevision.validar(FORM.copy(cliente = "María José O'Neil-Pérez")).isEmpty())
+        assertTrue("cliente" in ConstructorRevision.validar(FORM.copy(cliente = "a".repeat(51))))
+        assertTrue("cliente" in ConstructorRevision.validar(FORM.copy(cliente = "Ana123")))
+        assertEquals(50, ConstructorRevision.limpiarNombre("b".repeat(80)).length)
+        assertEquals("Ana Ruiz", ConstructorRevision.limpiarNombre("Ana  Ruiz7"))
+    }
+
+    @Test fun entradaDeTelefonoYCorreo_seLimpiaAlEscribir() {
+        assertEquals("5512345678", ConstructorRevision.limpiarTelefono("(55) 1234-5678 99"))
+        assertEquals("ana@gmail.com", ConstructorRevision.limpiarCorreo(" Ana @Gmail.com"))
+        assertEquals(listOf("ana@hotmail.com"), ConstructorRevision.sugerenciasCorreo("ana@h"))
+        assertTrue(ConstructorRevision.sugerenciasCorreo("ana").contains("ana@gmail.com"))
+        assertTrue(ConstructorRevision.sugerenciasCorreo("ana@gmail.com").isEmpty())
+        assertTrue(ConstructorRevision.sugerenciasCorreo("").isEmpty())
     }
 
     @Test fun folioSugerido_usaSufijoDelDispositivo() {
