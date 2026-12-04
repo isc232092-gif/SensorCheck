@@ -123,3 +123,78 @@ class EvaluadoresSistemaTest {
     }
 }
 
+class EvaluadorBiometriaTest {
+    private val H = com.example.sensorcheck.domain.dispositivo.TipoBiometrico.HUELLA
+    private val R = com.example.sensorcheck.domain.dispositivo.TipoBiometrico.ROSTRO
+    private val OK = com.example.sensorcheck.domain.dispositivo.EstadoBiometrico.DISPONIBLE
+    private val SIN_REG = com.example.sensorcheck.domain.dispositivo.EstadoBiometrico.SIN_REGISTRO
+
+    private fun info(
+        tipos: Set<com.example.sensorcheck.domain.dispositivo.TipoBiometrico>,
+        estado: com.example.sensorcheck.domain.dispositivo.EstadoBiometrico = OK
+    ) = com.example.sensorcheck.domain.dispositivo.InfoBiometrica(tipos, estado, estado)
+
+    private fun r(
+        tipo: com.example.sensorcheck.domain.dispositivo.TipoBiometrico,
+        i: com.example.sensorcheck.domain.dispositivo.InfoBiometrica,
+        x: IntentosBiometria,
+        reporta: Boolean = false
+    ) = EvaluadorBiometria.evaluar(tipo, i, x, reporta)
+
+    @Test fun cadaLectorTieneSuPrueba() {
+        assertEquals(IdPrueba.HUELLA, EvaluadorBiometria.idPara(H))
+        assertEquals(IdPrueba.ROSTRO, EvaluadorBiometria.idPara(R))
+    }
+
+    @Test fun huellaConfirmadaPorAndroidEsCorrecto() {
+        val e = r(H, info(setOf(H, R)), IntentosBiometria(verificacion = VerificacionLector.SISTEMA))
+        assertEquals(ResultadoPrueba.CORRECTO, e.resultado)
+        assertTrue(e.evidencia.any { it.contains("Android confirmó") })
+    }
+
+    @Test fun rostroConfirmadoPorUsuarioQuedaEnEvidencia() {
+        val e = r(R, info(setOf(H, R)), IntentosBiometria(verificacion = VerificacionLector.USUARIO))
+        assertEquals(ResultadoPrueba.CORRECTO, e.resultado)
+        assertTrue(e.evidencia.any { it.contains("lo confirmó el usuario") })
+    }
+
+    @Test fun autenticarConOtroLectorNoAprueba() =
+        assertEquals(ResultadoPrueba.INDETERMINADO, r(R, info(setOf(H, R)), IntentosBiometria(conOtroLector = 1)).resultado)
+
+    @Test fun lecturasNoReconocidasNoApruebanNunca() =
+        assertEquals(ResultadoPrueba.INDETERMINADO, r(H, info(setOf(H)), IntentosBiometria(noReconocidos = 3)).resultado)
+
+    @Test fun sinDatosRegistradosEsInconclusa() {
+        val e = r(H, info(setOf(H, R), SIN_REG), IntentosBiometria())
+        assertEquals(ResultadoPrueba.INDETERMINADO, e.resultado)
+        assertTrue(e.evidencia.any { it.contains("No hay datos registrados") })
+    }
+
+    @Test fun bloqueoEsInconclusa() =
+        assertEquals(ResultadoPrueba.INDETERMINADO, r(H, info(setOf(H)), IntentosBiometria(bloqueado = true)).resultado)
+
+    @Test fun sensorQueNoRespondeEsSinRespuesta() =
+        assertEquals(ResultadoPrueba.SIN_RESPUESTA, r(H, info(setOf(H)), IntentosBiometria(sensorSinRespuesta = true)).resultado)
+
+    @Test fun usuarioReportaFalloEsFallo() =
+        assertEquals(ResultadoPrueba.FALLO, r(R, info(setOf(R)), IntentosBiometria(noReconocidos = 5), reporta = true).resultado)
+
+    @Test fun lectorNoDeclaradoEsNoCompatible() =
+        assertEquals(ResultadoPrueba.NO_COMPATIBLE, r(R, info(setOf(H)), IntentosBiometria()).resultado)
+
+    @Test fun registroPorLectorSoloSeAfirmaCuandoAndroidLoPermite() {
+        // Un único lector y biometría disponible: ese lector está registrado
+        assertEquals(true, info(setOf(R)).registrado(R))
+        // Varios lectores: Android no dice cuál tiene datos
+        assertEquals(null, info(setOf(H, R)).registrado(H))
+        // Nada registrado en ningún lector
+        assertEquals(false, info(setOf(H, R), SIN_REG).registrado(R))
+        // Lector inexistente
+        assertEquals(false, info(setOf(H)).registrado(R))
+    }
+
+    @Test fun conUnSoloLectorNoHayQuePreguntar() {
+        assertTrue(!info(setOf(H)).hayOtroLector(H))
+        assertTrue(info(setOf(H, R)).hayOtroLector(H))
+    }
+}

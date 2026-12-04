@@ -277,6 +277,36 @@ object CatalogoPruebas {
             recomendacionFallo = "Retira fundas que presionen los botones y repite. Si uno no responde, " +
                 "el pulsador puede estar dañado.",
             implementada = true
+        ),
+        DefinicionPrueba(
+            P.HUELLA, "Lector de huella", "Sensor de huella dactilar", C.OTROS,
+            listOf(
+                "Se usará solo el lector de huella: el rostro no cuenta en esta prueba.",
+                "Si no tienes huellas registradas, regístralas en Ajustes y vuelve a la prueba.",
+                "Pulsa «Probar huella» y apoya un dedo registrado sobre el lector.",
+                "Android nunca entrega tu huella a la app: solo informa si coincidió."
+            ),
+            criterio = "Correcto solo si el lector de huella autentica un dedo registrado. Si no hay huellas " +
+                "registradas o Android bloquea los intentos, el resultado es «Inconclusa», no una avería.",
+            recomendacionFallo = "Limpia el lector, seca tus dedos y retira protectores que lo cubran. Vuelve a " +
+                "registrar la huella. Si sigue sin reconocerla, el lector puede estar dañado: consulta un servicio técnico.",
+            implementada = true
+        ),
+        DefinicionPrueba(
+            P.ROSTRO, "Reconocimiento facial", "Desbloqueo facial", C.OTROS,
+            listOf(
+                "Se abrirá el diálogo biométrico del sistema: mira a la cámara frontal.",
+                "No toques el lector de huella durante la prueba.",
+                "Si el teléfono también tiene huella, al terminar indica con qué lector te autenticaste.",
+                "Android nunca entrega la imagen de tu rostro a la app: solo informa si coincidió."
+            ),
+            criterio = "Correcto solo si hay una autenticación real con el rostro. Android no indica qué lector " +
+                "usó el diálogo: si el equipo también tiene huella, el rostro lo confirma el usuario y queda " +
+                "registrado así en la evidencia.",
+            recomendacionFallo = "Limpia la cámara frontal, mejora la iluminación y retira gafas o mascarilla. " +
+                "Vuelve a registrar el rostro. Si sigue sin reconocerlo, la cámara o el módulo facial pueden " +
+                "estar dañados: consulta un servicio técnico.",
+            implementada = true
         )
     )
 
