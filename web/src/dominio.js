@@ -44,16 +44,24 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_TEXTO_CORTO = 120;
 const MAX_OBSERVACIONES = 2000;
 /**
- * Reglas mínimas del servidor. La app es más estricta (nombre ≤ 50 letras, teléfono de
- * 10 dígitos, correo con dominio válido); aquí se aceptan también revisiones anteriores.
+ * Mismas reglas que ConstructorRevision en la app (nombreValido, correoValido,
+ * telefonoValido): nombre de 2 a 50 letras, correo de cualquier dominio válido
+ * (gmail.com, hotmail.com, empresa.com.mx…) y teléfono de exactamente 10 dígitos.
  */
-const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const MAX_NOMBRE_CLIENTE = 50;
+const NOMBRE_CLIENTE = /^[\p{L} .'-]+$/u;
+const CORREO = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
 const MAX_CORREO = 120;
-const TELEFONO = /^\+?[0-9 ()-]+$/;
+const DIGITOS_TELEFONO = 10;
+const TELEFONO = /^[0-9]{10}$/;
+
+function nombreClienteValido(n) {
+  const t = n.trim();
+  return t.length >= 2 && t.length <= MAX_NOMBRE_CLIENTE && NOMBRE_CLIENTE.test(t);
+}
 
 function telefonoValido(t) {
-  const digitos = (t.match(/[0-9]/g) ?? []).length;
-  return t.length <= 25 && TELEFONO.test(t) && digitos >= 7 && digitos <= 15;
+  return TELEFONO.test(t);
 }
 
 /** Orden de los grupos de la ficha técnica (domain/dispositivo/FichaTecnica.kt). */
@@ -76,5 +84,5 @@ function agruparFicha(ficha = []) {
 module.exports = {
   PRUEBAS, RESULTADOS, RANGO, DECISIONES, ESTADOS_VALIDACION,
   FOLIO, UUID, MAX_TEXTO_CORTO, MAX_OBSERVACIONES,
-  CORREO, MAX_CORREO, telefonoValido, GRUPOS_FICHA, agruparFicha,
+  CORREO, MAX_CORREO, telefonoValido, MAX_NOMBRE_CLIENTE, DIGITOS_TELEFONO, nombreClienteValido, GRUPOS_FICHA, agruparFicha,
 };

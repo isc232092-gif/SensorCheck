@@ -69,7 +69,7 @@ class Repositorio {
       this.db.prepare('INSERT INTO clientes (nombre, nombre_normalizado, creado) VALUES (?, ?, ?) ON CONFLICT(nombre_normalizado) DO NOTHING')
         .run(nombreCliente, norm, ahora);
       const cliente = this.db.prepare('SELECT id FROM clientes WHERE nombre_normalizado = ?').get(norm);
-      const correo = (carga.clienteCorreo ?? '').trim();
+      const correo = (carga.clienteCorreo ?? '').trim().toLowerCase();
       const telefono = (carga.clienteTelefono ?? '').trim();
       // El contacto del cliente se actualiza con el de su revisión más reciente
       if (correo || telefono) {

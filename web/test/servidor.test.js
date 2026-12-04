@@ -79,14 +79,29 @@ test('RF-12/RF-14: registrar y reenviar no duplica (idempotente)', async () => {
 
 test('contacto del cliente: se guarda y se valida el formato', async () => {
   const fila = app.db.prepare('SELECT cliente_correo, cliente_telefono FROM revisiones WHERE id = ?').get(BASE.id);
-  assert.deepEqual({ ...fila }, { cliente_correo: 'cliente@ejemplo.com', cliente_telefono: '+52 55 1234 5678' });
+  assert.deepEqual({ ...fila }, { cliente_correo: 'cliente@ejemplo.com', cliente_telefono: '5512345678' });
   const c = app.db.prepare('SELECT correo, telefono FROM clientes').get();
-  assert.deepEqual({ ...c }, { correo: 'cliente@ejemplo.com', telefono: '+52 55 1234 5678' });
+  assert.deepEqual({ ...c }, { correo: 'cliente@ejemplo.com', telefono: '5512345678' });
 
   const mala = copia({ clienteCorreo: 'no-es-correo', clienteTelefono: '12ab' });
   const { errores } = validarRevision(mala, mala.id);
   assert.ok(errores.some((e) => e.startsWith('clienteCorreo')));
   assert.ok(errores.some((e) => e.startsWith('clienteTelefono')));
+
+  // Mismas reglas que la app: 10 dígitos exactos, cualquier dominio de correo, nombre de hasta 50 letras
+  ['55 1234 5678', '+525512345678', '551234567', '55123456789'].forEach((t) => {
+    assert.ok(validarRevision(copia({ clienteTelefono: t }), BASE.id).errores.some((e) => e.startsWith('clienteTelefono')), t);
+  });
+  ['ana@gmail.com', 'Juan.Perez@hotmail.com', 'x_y+1@outlook.com', 'ventas@empresa.com.mx', 'a@icloud.com'].forEach((c) => {
+    assert.deepEqual(validarRevision(copia({ clienteCorreo: c }), BASE.id).errores, [], c);
+  });
+  ['ana@gmail', 'ana@@gmail.com', 'ana perez@gmail.com', 'ana@gmail.c'].forEach((c) => {
+    assert.ok(validarRevision(copia({ clienteCorreo: c }), BASE.id).errores.some((e) => e.startsWith('clienteCorreo')), c);
+  });
+  assert.deepEqual(validarRevision(copia({ cliente: "María José O'Neil-Pérez" }), BASE.id).errores, []);
+  ['a'.repeat(51), 'Ana123', 'A', '<b>Ana</b>'].forEach((n) => {
+    assert.ok(validarRevision(copia({ cliente: n }), BASE.id).errores.some((e) => e.startsWith('cliente:')), n);
+  });
 
   // Revisión guardada en el teléfono antes de estos campos: se acepta con advertencia
   const antigua = copia();
@@ -153,7 +168,7 @@ test('RF-16: el detalle muestra exactamente las pruebas almacenadas', async () =
   assert.match(html, /Técnico Uno/);
   assert.match(html, /abc123def/);
   assert.match(html, /cliente@ejemplo\.com/);
-  assert.match(html, /\+52 55 1234 5678/);
+  assert.match(html, /<a href="tel:5512345678">5512345678<\/a>/);
   assert.match(html, /Enviada desde el teléfono/);
   assert.match(html, /<dt>Marca<\/dt><dd>google<\/dd>/);
   assert.match(html, /<dt>Modelo<\/dt><dd>Pixel 8<\/dd>/);
@@ -234,7 +249,7 @@ test('RF-20: reporte PDF válido con la revisión', async () => {
 });
 
 test('el HTML escapa los datos recibidos', async () => {
-  const x = copia({ id: 'cccccccc-bbbb-4ccc-8ddd-eeeeeeeeeeee', folio: 'SC-XSS', cliente: '<script>alert(1)</script>' });
+  const x = copia({ id: 'cccccccc-bbbb-4ccc-8ddd-eeeeeeeeeeee', folio: 'SC-XSS', observaciones: '<script>alert(1)</script>' });
   assert.equal((await enviarRevision(x)).status, 201);
   const html = await (await web(`/revisiones/${x.id}`)).text();
   assert.doesNotMatch(html, /<script>alert/);

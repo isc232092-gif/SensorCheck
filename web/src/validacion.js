@@ -33,7 +33,10 @@ function validarRevision(carga, idRuta, ahora = Date.now()) {
   if (!esTexto(carga.folio) || !d.FOLIO.test(carga.folio.trim())) {
     errores.push('folio: de 3 a 40 caracteres (letras, números, guion o guion bajo)');
   }
-  texto(errores, carga.cliente, 'cliente');
+  if (!esTexto(carga.cliente) || carga.cliente.trim() === '') errores.push('cliente: es obligatorio');
+  else if (!d.nombreClienteValido(carga.cliente)) {
+    errores.push(`cliente: de 2 a ${d.MAX_NOMBRE_CLIENTE} letras (se permiten espacios, punto, apóstrofo y guion)`);
+  }
   // Contacto del cliente: la app actual lo exige; las revisiones guardadas
   // antes de este campo llegan sin él y solo generan advertencia.
   if (carga.clienteCorreo === undefined || carga.clienteCorreo === '') {
@@ -44,7 +47,7 @@ function validarRevision(carga, idRuta, ahora = Date.now()) {
   if (carga.clienteTelefono === undefined || carga.clienteTelefono === '') {
     advertencias.push('Sin número telefónico del cliente');
   } else if (!esTexto(carga.clienteTelefono) || !d.telefonoValido(carga.clienteTelefono.trim())) {
-    errores.push('clienteTelefono: de 7 a 15 dígitos (se permiten +, espacios, guiones y paréntesis)');
+    errores.push(`clienteTelefono: exactamente ${d.DIGITOS_TELEFONO} dígitos, sin espacios ni símbolos`);
   }
   texto(errores, carga.tecnico, 'tecnico');
   texto(errores, carga.observaciones ?? '', 'observaciones', { requerido: false, max: d.MAX_OBSERVACIONES });
