@@ -4,7 +4,7 @@
  * codificación WinAnsi para acentos y eñes). Suficiente para reportes
  * de texto con títulos, tablas simples y paginación.
  */
-const { RESULTADOS, DECISIONES, ESTADOS_VALIDACION } = require('./dominio');
+const { RESULTADOS, DECISIONES, ESTADOS_VALIDACION, agruparFicha } = require('./dominio');
 
 // Anchos Helvetica (AFM estándar, 1/1000 em) para ASCII 32..126
 const ANCHOS = [
@@ -180,6 +180,7 @@ class DocumentoPdf {
 }
 
 const fechaLocal = (ms) => new Date(ms).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+const fechaHora = (ms) => (ms ? new Date(ms).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'medium' }) : '—');
 
 /** Reporte de una revisión: solo las pruebas que contiene, con su evidencia. */
 function reporteRevision(r) {
@@ -189,10 +190,16 @@ function reporteRevision(r) {
   doc.linea();
   const datos = [
     ['Cliente', r.cliente],
+    ['Correo del cliente', r.cliente_correo || '—'],
+    ['Número del cliente', r.cliente_telefono || '—'],
     ['Técnico responsable', r.tecnico],
-    ['Fecha de la revisión', fechaLocal(r.fecha)],
-    ['Recibida en el servidor', fechaLocal(r.recibida)],
-    ['Dispositivo', `${r.fabricante} ${r.modelo}`],
+    ['Fecha de la revisión', fechaHora(r.fecha)],
+    ['Enviada desde el teléfono', fechaHora(r.enviada)],
+    ['Recibida en el servidor', fechaHora(r.recibida)],
+    ['Nombre del dispositivo', r.dispositivo_nombre || `${r.fabricante} ${r.modelo}`],
+    ['Marca', r.marca || r.fabricante],
+    ['Modelo', r.modelo],
+    ['Fabricante', r.fabricante],
     ['Identificador del dispositivo', r.dispositivo_id],
     ['Versión de Android', `${r.version_android} (API ${r.nivel_api})`],
     ['Validación del registro', ESTADOS_VALIDACION[r.estado_validacion] ?? r.estado_validacion],
@@ -214,6 +221,17 @@ function reporteRevision(r) {
   doc.espacio(4);
   doc.fila(['Prueba', 'Resultado', 'Evidencia'], [0.25, 0.17, 0.58], { negrita: true, fondo: [0.72, 0.94, 0.91] });
   r.resultados.forEach((x) => doc.fila([x.nombre, RESULTADOS[x.resultado] ?? x.resultado, x.evidencia.join('\n')], [0.25, 0.17, 0.58], { tam: 8.5 }));
+
+  const ficha = r.ficha ?? [];
+  if (ficha.length) {
+    doc.espacio(10);
+    doc.texto('Ficha técnica del teléfono', { tam: 12, negrita: true });
+    agruparFicha(ficha).forEach(([grupo, datos]) => {
+      doc.espacio(3);
+      doc.fila([grupo], [1], { tam: 9.5, negrita: true, fondo: [0.9, 0.93, 0.95] });
+      datos.forEach((x) => doc.fila([x.nombre, x.valor], [0.35, 0.65], { tam: 8.5 }));
+    });
+  }
 
   doc.espacio(10);
   doc.texto('Observaciones', { tam: 12, negrita: true });

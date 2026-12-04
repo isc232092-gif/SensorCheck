@@ -89,7 +89,7 @@ function crearApp({ db: rutaDb, clavesDispositivo, cookieSegura = false }) {
     if (errores.length) return json(res, 422, { error: 'Revisión no válida', errores });
     const r = repo.registrar(carga, advertencias);
     if (r.estado === 'conflicto') return json(res, 409, { error: r.motivo });
-    return json(res, r.estado === 'creada' ? 201 : 200, { estado: r.estado, id, advertencias });
+    return json(res, r.estado === 'creada' ? 201 : 200, { estado: r.estado, id, advertencias, ...(r.dispositivo ? { dispositivo: r.dispositivo } : {}) });
   }
 
   // ---- Plataforma web ----

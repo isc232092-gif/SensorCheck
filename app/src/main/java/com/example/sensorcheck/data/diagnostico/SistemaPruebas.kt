@@ -2,9 +2,7 @@ package com.example.sensorcheck.data.diagnostico
 
 import android.app.ActivityManager
 import android.content.Context
-import android.content.Intent
-import android.os.BatteryManager
-import com.example.sensorcheck.domain.diagnostico.LecturaBateria
+import com.example.sensorcheck.domain.diagnostico.EvaluadorAlmacenamiento
 import com.example.sensorcheck.domain.diagnostico.MedicionAlmacenamiento
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,30 +13,18 @@ import java.io.IOException
 import java.security.MessageDigest
 import kotlin.random.Random
 
-/** Convierte el Intent ACTION_BATTERY_CHANGED en una lectura de dominio. */
-fun leerBateria(intent: Intent?): LecturaBateria? {
-    intent ?: return null
-    val nivel = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-    val escala = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-    val temp = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
-    val voltaje = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)
-    val estado = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-    val enchufe = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
-    return LecturaBateria(
-        nivelPorcentaje = if (nivel >= 0 && escala > 0) nivel * 100 / escala else null,
-        salud = intent.getIntExtra(BatteryManager.EXTRA_HEALTH, BatteryManager.BATTERY_HEALTH_UNKNOWN),
-        temperaturaC = if (temp == Int.MIN_VALUE) null else temp / 10f,
-        voltajeMv = voltaje.takeIf { it > 0 },
-        conectada = enchufe != 0 &&
-            (estado == BatteryManager.BATTERY_STATUS_CHARGING || estado == BatteryManager.BATTERY_STATUS_FULL)
-    )
-}
-
 /**
  * Escribe un archivo temporal con datos aleatorios, lo sincroniza con el
  * disco, lo relee y compara los SHA-256. El archivo se borra siempre.
  */
-suspend fun probarAlmacenamiento(dir: File, bytes: Long = 32L * 1024 * 1024): MedicionAlmacenamiento =
+/** Avance de una prueba larga: fase actual y fracción completada (0–1). */
+data class AvancePrueba(val fase: String, val fraccion: Float, val detalle: String = "")
+
+suspend fun probarAlmacenamiento(
+    dir: File,
+    bytes: Long = 32L * 1024 * 1024,
+    avance: (AvancePrueba) -> Unit = {}
+): MedicionAlmacenamiento =
     withContext(Dispatchers.IO) {
         if (dir.usableSpace < bytes * 3) {
             return@withContext MedicionAlmacenamiento(bytes, 0, 0, null, espacioInsuficiente = true)
@@ -49,25 +35,32 @@ suspend fun probarAlmacenamiento(dir: File, bytes: Long = 32L * 1024 * 1024): Me
         try {
             val escrito = MessageDigest.getInstance("SHA-256")
             var nsEscritura = 0L
+            val bloques = (bytes / bloque.size).toInt()
             FileOutputStream(archivo).use { salida ->
-                repeat((bytes / bloque.size).toInt()) {
+                repeat(bloques) { i ->
                     aleatorio.nextBytes(bloque)
                     escrito.update(bloque)
                     val t = System.nanoTime()
                     salida.write(bloque)
                     nsEscritura += System.nanoTime() - t
+                    val mbs = EvaluadorAlmacenamiento.mbPorSegundo((i + 1L) * bloque.size, nsEscritura / 1_000_000)
+                    avance(AvancePrueba("Escribiendo", (i + 1f) / bloques * 0.5f, "${i + 1} de $bloques MB · ${"%.1f".format(mbs)} MB/s"))
                 }
+                avance(AvancePrueba("Sincronizando con el disco", 0.5f))
                 val t = System.nanoTime()
                 salida.fd.sync()
                 nsEscritura += System.nanoTime() - t
             }
             val leido = MessageDigest.getInstance("SHA-256")
             val t0 = System.nanoTime()
+            var leidos = 0L
             FileInputStream(archivo).use { entrada ->
                 while (true) {
                     val n = entrada.read(bloque)
                     if (n < 0) break
                     leido.update(bloque, 0, n)
+                    leidos += n
+                    avance(AvancePrueba("Leyendo y verificando", 0.5f + leidos.toFloat() / bytes * 0.5f, "${leidos / 1_048_576} de ${bytes / 1_048_576} MB"))
                 }
             }
             val nsLectura = System.nanoTime() - t0
@@ -90,7 +83,7 @@ data class MedicionRam(val mbVerificados: Int, val errores: Long, val sinMemoria
  * Reserva bloques de 4 MB (hasta 64 MB o un cuarto del montón de la app),
  * escribe un patrón y su inverso y verifica ambos.
  */
-suspend fun probarRam(context: Context): MedicionRam = withContext(Dispatchers.Default) {
+suspend fun probarRam(context: Context, avance: (AvancePrueba) -> Unit = {}): MedicionRam = withContext(Dispatchers.Default) {
     val am = context.getSystemService(ActivityManager::class.java)
     val info = ActivityManager.MemoryInfo().also { am?.getMemoryInfo(it) }
     val enterosPorBloque = 1 shl 20 // 4 MB
@@ -98,7 +91,10 @@ suspend fun probarRam(context: Context): MedicionRam = withContext(Dispatchers.D
     val bloques = ArrayList<IntArray>()
     var sinMemoria = false
     try {
-        repeat(objetivo) { bloques += IntArray(enterosPorBloque) }
+        repeat(objetivo) {
+            bloques += IntArray(enterosPorBloque)
+            avance(AvancePrueba("Reservando memoria", (it + 1f) / objetivo * 0.2f, "${(it + 1) * 4} de ${objetivo * 4} MB"))
+        }
     } catch (e: OutOfMemoryError) {
         sinMemoria = true
     }
@@ -115,6 +111,12 @@ suspend fun probarRam(context: Context): MedicionRam = withContext(Dispatchers.D
                 val esperado = (base xor i).let { if (pasada == 1) it.inv() else it }
                 if (bloque[i] != esperado) errores++
             }
+            val hechas = pasada * bloques.size + b + 1
+            avance(AvancePrueba(
+                if (pasada == 0) "Verificando patrón" else "Verificando patrón inverso",
+                0.2f + 0.8f * hechas / (2f * bloques.size),
+                "Errores encontrados: $errores"
+            ))
         }
     }
     val mb = bloques.size * 4

@@ -8,6 +8,8 @@ import androidx.compose.material.icons.outlined.ChecklistRtl
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.FactCheck
 import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,6 +24,8 @@ import com.example.sensorcheck.domain.diagnostico.Compatibilidad
 import com.example.sensorcheck.domain.diagnostico.IdPrueba
 import com.example.sensorcheck.domain.diagnostico.ResultadoPrueba
 import com.example.sensorcheck.domain.diagnostico.SesionDiagnostico
+import com.example.sensorcheck.domain.diagnostico.SesionPausada
+import com.example.sensorcheck.ui.diagnostico.ejecutores.LocalPausarDiagnostico
 import com.example.sensorcheck.ui.components.ContenidoPantalla
 import com.example.sensorcheck.ui.components.Espaciado
 import com.example.sensorcheck.ui.components.EtiquetaEstado
@@ -40,6 +44,7 @@ fun DiagnosticoSeccion(vm: DiagnosticoViewModel = viewModel()) {
     val resultado by vm.resultado.collectAsStateWithLifecycle()
     val seleccion by vm.seleccion.collectAsStateWithLifecycle()
     val pendientesEnvio by vm.pendientesEnvio.collectAsStateWithLifecycle()
+    val pausada by vm.pausada.collectAsStateWithLifecycle()
 
     val lista = elementos ?: run {
         Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
@@ -58,7 +63,10 @@ fun DiagnosticoSeccion(vm: DiagnosticoViewModel = viewModel()) {
                 onEjecutarSeleccion = vm::iniciarSeleccionadas,
                 onAbrir = vm::abrirPrueba,
                 pendientesEnvio = pendientesEnvio,
-                onRevisiones = vm::abrirRevisiones
+                onRevisiones = vm::abrirRevisiones,
+                pausada = pausada,
+                onReanudar = vm::reanudarSesion,
+                onDescartarPausa = vm::descartarPausa
             )
         }
 
@@ -124,6 +132,7 @@ private fun Asistente(sesion: SesionDiagnostico, lista: List<ElementoPrueba>, vm
     val id = sesion.actual ?: return
     val elemento = lista.first { it.definicion.id == id }
 
+    CompositionLocalProvider(LocalPausarDiagnostico provides vm::pausarSesion) {
     PruebaScreen(
         elemento = elemento,
         sensores = vm.sensores,
@@ -143,18 +152,24 @@ private fun Asistente(sesion: SesionDiagnostico, lista: List<ElementoPrueba>, vm
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.weight(1f)
                     )
+                    TextButton(onClick = vm::pausarSesion) {
+                        Icon(Icons.Outlined.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Pausar")
+                    }
                     TextButton(onClick = { confirmarSalida = true }) { Text("Salir") }
                 }
                 LinearProgressIndicator(progress = { sesion.progreso }, modifier = Modifier.fillMaxWidth())
             }
         }
     )
+    }
 
     if (confirmarSalida) {
         AlertDialog(
             onDismissRequest = { confirmarSalida = false },
             title = { Text("¿Salir del diagnóstico?") },
-            text = { Text("Las pruebas restantes no se ejecutarán. Los resultados ya obtenidos se conservan en el historial.") },
+            text = { Text("Las pruebas restantes no se ejecutarán. Los resultados ya obtenidos se conservan en el historial. Si quieres seguir más tarde, usa «Pausar».") },
             confirmButton = { TextButton(onClick = { confirmarSalida = false }) { Text("Seguir") } },
             dismissButton = {
                 TextButton(onClick = { confirmarSalida = false; vm.volverAlInicio() }) { Text("Salir") }
@@ -173,7 +188,10 @@ private fun InicioDiagnostico(
     onEjecutarSeleccion: () -> Unit,
     onAbrir: (IdPrueba) -> Unit,
     pendientesEnvio: Int,
-    onRevisiones: () -> Unit
+    onRevisiones: () -> Unit,
+    pausada: SesionPausada?,
+    onReanudar: () -> Unit,
+    onDescartarPausa: () -> Unit
 ) {
     val ejecutables = elementos.count { it.ejecutable }
     val grupos = CategoriaPrueba.entries.associateWith { c -> elementos.filter { it.definicion.categoria == c } }
@@ -187,6 +205,9 @@ private fun InicioDiagnostico(
                 titulo = "$ejecutables pruebas disponibles",
                 subtitulo = "Cada resultado se basa en la ejecución y su evidencia"
             )
+        }
+        if (pausada != null && seleccion == null) {
+            item(key = "pausada") { TarjetaPausada(pausada, elementos, onReanudar, onDescartarPausa) }
         }
         item(key = "acciones") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -243,6 +264,69 @@ private fun InicioDiagnostico(
                 }
             }
         }
+    }
+}
+
+/** Diagnóstico en pausa: progreso, prueba en la que se retomará y acciones. */
+@Composable
+private fun TarjetaPausada(
+    pausada: SesionPausada,
+    elementos: List<ElementoPrueba>,
+    onReanudar: () -> Unit,
+    onDescartar: () -> Unit
+) {
+    val c = MaterialTheme.colorScheme
+    val s = pausada.sesion
+    val siguiente = s.actual?.let { id -> elementos.firstOrNull { it.definicion.id == id }?.definicion?.nombre }
+    val cuando = remember(pausada.pausadaEpochMs) {
+        java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+            .format(java.util.Date(pausada.pausadaEpochMs))
+    }
+    var confirmar by remember { mutableStateOf(false) }
+    Surface(color = c.tertiaryContainer, contentColor = c.onTertiaryContainer, shape = Espaciado.Esquinas, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(Espaciado.InternoTarjeta), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.PauseCircle, contentDescription = null, modifier = Modifier.size(28.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("DIAGNÓSTICO EN PAUSA", style = MaterialTheme.typography.labelMedium)
+                    Text("${s.indice} de ${s.total} pruebas hechas", style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            LinearProgressIndicator(
+                progress = { s.progreso },
+                color = c.tertiary,
+                trackColor = c.surfaceContainerHighest,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                (siguiente?.let { "Continúa con: $it · " } ?: "") + "pausado el $cuando",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onReanudar, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Icon(Icons.Outlined.PlayArrow, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Reanudar")
+                }
+                OutlinedButton(onClick = { confirmar = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text("Descartar")
+                }
+            }
+            Text(
+                "Si inicias otro diagnóstico, esta pausa se descarta.",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+    if (confirmar) {
+        AlertDialog(
+            onDismissRequest = { confirmar = false },
+            title = { Text("¿Descartar el diagnóstico pausado?") },
+            text = { Text("Las pruebas restantes no se ejecutarán. Los resultados ya obtenidos siguen en el historial.") },
+            confirmButton = { TextButton(onClick = { confirmar = false }) { Text("Conservar") } },
+            dismissButton = { TextButton(onClick = { confirmar = false; onDescartar() }) { Text("Descartar") } }
+        )
     }
 }
 

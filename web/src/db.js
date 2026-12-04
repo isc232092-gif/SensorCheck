@@ -84,11 +84,67 @@ CREATE TABLE IF NOT EXISTS auditoria (
 CREATE INDEX IF NOT EXISTS ix_auditoria_revision ON auditoria(revision_id, fecha);
 `;
 
+/**
+ * Columnas añadidas después de la primera versión. Se agregan con ALTER
+ * TABLE para que las bases ya creadas se actualicen sin perder datos.
+ */
+const COLUMNAS_NUEVAS = [
+  ['clientes', 'correo', "TEXT NOT NULL DEFAULT ''"],
+  ['clientes', 'telefono', "TEXT NOT NULL DEFAULT ''"],
+  ['revisiones', 'cliente_correo', "TEXT NOT NULL DEFAULT ''"],
+  ['revisiones', 'cliente_telefono', "TEXT NOT NULL DEFAULT ''"],
+  // Fecha y hora en que el teléfono envió la revisión (null en revisiones antiguas)
+  ['revisiones', 'enviada', 'INTEGER'],
+  ['dispositivos', 'marca', "TEXT NOT NULL DEFAULT ''"],
+  // Nombre visible y único: «Google Pixel 8», «Google Pixel 8 (2)»…
+  ['dispositivos', 'nombre', "TEXT NOT NULL DEFAULT ''"],
+];
+
+/** «Google Pixel 8»: marca (o fabricante) + modelo, sin repetir la marca si el modelo ya la trae. */
+function nombreBaseDispositivo({ marca = '', fabricante = '', modelo = '' }) {
+  const m = String(marca || fabricante).trim().replace(/\s+/g, ' ');
+  const mod = String(modelo).trim().replace(/\s+/g, ' ');
+  const marcaBonita = m ? m[0].toUpperCase() + m.slice(1) : '';
+  if (!marcaBonita || mod.toLowerCase().startsWith(m.toLowerCase())) return mod || marcaBonita || 'Dispositivo';
+  return `${marcaBonita} ${mod}`.trim();
+}
+
+/**
+ * Varios teléfonos del mismo modelo tienen el mismo nombre de fábrica. Para
+ * que no choquen, el primero conserva el nombre y los siguientes reciben un
+ * número al final: «Pixel 8», «Pixel 8 (2)», «Pixel 8 (3)»…
+ */
+function nombreDispositivoLibre(db, base) {
+  const usados = db.prepare(`SELECT nombre FROM dispositivos WHERE nombre = ? COLLATE NOCASE
+    OR nombre LIKE ? ESCAPE '\\' COLLATE NOCASE`).all(base, `${base.replace(/[\\%_]/g, (c) => `\\${c}`)} (%)`);
+  if (!usados.length) return base;
+  const exacto = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\((\\d+)\\)$`, 'i');
+  let mayor = 1;
+  for (const { nombre } of usados) {
+    const m = exacto.exec(nombre);
+    if (m) mayor = Math.max(mayor, Number(m[1]));
+  }
+  return `${base} (${mayor + 1})`;
+}
+
+function migrar(db) {
+  for (const [tabla, columna, definicion] of COLUMNAS_NUEVAS) {
+    const existe = db.prepare(`PRAGMA table_info(${tabla})`).all().some((c) => c.name === columna);
+    if (!existe) db.exec(`ALTER TABLE ${tabla} ADD COLUMN ${columna} ${definicion}`);
+  }
+  // Dispositivos registrados antes de existir el nombre: se nombran en orden de llegada
+  const sinNombre = db.prepare("SELECT id, marca, fabricante, modelo FROM dispositivos WHERE nombre = '' ORDER BY primera_vez, id").all();
+  const poner = db.prepare('UPDATE dispositivos SET nombre = ? WHERE id = ?');
+  for (const d of sinNombre) poner.run(nombreDispositivoLibre(db, nombreBaseDispositivo(d)), d.id);
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS ux_dispositivos_nombre ON dispositivos(nombre COLLATE NOCASE) WHERE nombre <> ''");
+}
+
 function abrir(ruta) {
   if (ruta !== ':memory:') fs.mkdirSync(path.dirname(path.resolve(ruta)), { recursive: true });
   const db = new DatabaseSync(ruta);
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec(ESQUEMA);
+  migrar(db);
   return db;
 }
 
@@ -109,4 +165,4 @@ function normalizarNombre(s) {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-module.exports = { abrir, transaccion, normalizarNombre };
+module.exports = { abrir, transaccion, normalizarNombre, nombreBaseDispositivo, nombreDispositivoLibre };

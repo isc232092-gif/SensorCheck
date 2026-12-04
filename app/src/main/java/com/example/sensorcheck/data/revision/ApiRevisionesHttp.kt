@@ -39,7 +39,9 @@ class ApiRevisionesHttp(private val configuracion: () -> ConfiguracionServidor.D
             conexion.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             conexion.setRequestProperty("Accept", "application/json")
             conexion.setRequestProperty("X-Clave-Dispositivo", cfg.clave)
-            conexion.outputStream.use { it.write(RevisionJson.aCarga(revision).toString().toByteArray(Charsets.UTF_8)) }
+            // Fecha y hora reales de este envío (el servidor la conserva junto a la de recepción)
+            val carga = RevisionJson.aCarga(revision, enviadaEpochMs = System.currentTimeMillis())
+            conexion.outputStream.use { it.write(carga.toString().toByteArray(Charsets.UTF_8)) }
 
             val codigo = conexion.responseCode
             val cuerpo = runCatching {

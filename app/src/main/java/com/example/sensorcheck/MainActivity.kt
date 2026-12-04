@@ -2,7 +2,6 @@ package com.example.sensorcheck
 
 import android.graphics.Color
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -12,13 +11,15 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.fragment.app.FragmentActivity
 import com.example.sensorcheck.data.revision.ServiciosRevision
 import com.example.sensorcheck.ui.EstadoCarga
 import com.example.sensorcheck.ui.SensorCheckApp
 import com.example.sensorcheck.ui.SensorCheckViewModel
 import com.example.sensorcheck.ui.theme.SensorCheckTheme
 
-class MainActivity : ComponentActivity() {
+// FragmentActivity: BiometricPrompt la necesita para mostrar el diálogo biométrico
+class MainActivity : FragmentActivity() {
 
     private val viewModel: SensorCheckViewModel by viewModels()
 
@@ -67,7 +68,8 @@ class MainActivity : ComponentActivity() {
                 SensorCheckApp(
                     estado = estado,
                     modoOscuro = modoOscuro,
-                    onCambiarTema = { viewModel.cambiarModoOscuro(!modoOscuro) }
+                    onCambiarTema = { viewModel.cambiarModoOscuro(!modoOscuro) },
+                    hardwareEnVivo = viewModel.hardwareEnVivo
                 )
             }
         }

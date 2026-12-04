@@ -45,6 +45,7 @@ class SincronizadorRevisiones(
         var pendientes = 0
         val cola = repositorio.revisiones.value.filter { it.estado == EstadoSincronizacion.PENDIENTE }
         for (revision in cola) {
+            val intento = reloj()
             when (val r = api.enviar(revision)) {
                 RespuestaEnvio.Aceptada -> {
                     enviadas++
@@ -53,6 +54,7 @@ class SincronizadorRevisiones(
                             estado = EstadoSincronizacion.SINCRONIZADA,
                             intentos = it.intentos + 1,
                             ultimoError = null,
+                            ultimoEnvioEpochMs = intento,
                             sincronizadaEpochMs = reloj()
                         )
                     }
@@ -60,13 +62,13 @@ class SincronizadorRevisiones(
                 is RespuestaEnvio.Rechazada -> {
                     rechazadas++
                     repositorio.actualizar(revision.id) {
-                        it.copy(estado = EstadoSincronizacion.RECHAZADA, intentos = it.intentos + 1, ultimoError = r.motivo)
+                        it.copy(estado = EstadoSincronizacion.RECHAZADA, intentos = it.intentos + 1, ultimoError = r.motivo, ultimoEnvioEpochMs = intento)
                     }
                 }
                 is RespuestaEnvio.ErrorTemporal -> {
                     pendientes++
                     repositorio.actualizar(revision.id) {
-                        it.copy(intentos = it.intentos + 1, ultimoError = r.motivo)
+                        it.copy(intentos = it.intentos + 1, ultimoError = r.motivo, ultimoEnvioEpochMs = intento)
                     }
                 }
             }

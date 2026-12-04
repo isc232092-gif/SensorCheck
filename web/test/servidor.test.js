@@ -67,11 +67,44 @@ test('RF-13: id de la ruta distinto al del cuerpo', async () => {
 test('RF-12/RF-14: registrar y reenviar no duplica (idempotente)', async () => {
   const r1 = await enviarRevision(copia());
   assert.equal(r1.status, 201);
-  const r2 = await enviarRevision(copia());
+  // Reintento tras un corte de red: misma revisión, otra hora de envío
+  const r2 = await enviarRevision(copia({ enviada: BASE.enviada + 60_000 }));
   assert.equal(r2.status, 200);
   assert.equal((await r2.json()).estado, 'existente');
   assert.equal(app.db.prepare('SELECT COUNT(*) n FROM revisiones').get().n, 1);
   assert.equal(app.db.prepare('SELECT COUNT(*) n FROM resultados').get().n, 2);
+  // Se conserva la hora del primer envío que llegó
+  assert.equal(app.db.prepare('SELECT enviada FROM revisiones').get().enviada, BASE.enviada);
+});
+
+test('contacto del cliente: se guarda y se valida el formato', async () => {
+  const fila = app.db.prepare('SELECT cliente_correo, cliente_telefono FROM revisiones WHERE id = ?').get(BASE.id);
+  assert.deepEqual({ ...fila }, { cliente_correo: 'cliente@ejemplo.com', cliente_telefono: '+52 55 1234 5678' });
+  const c = app.db.prepare('SELECT correo, telefono FROM clientes').get();
+  assert.deepEqual({ ...c }, { correo: 'cliente@ejemplo.com', telefono: '+52 55 1234 5678' });
+
+  const mala = copia({ clienteCorreo: 'no-es-correo', clienteTelefono: '12ab' });
+  const { errores } = validarRevision(mala, mala.id);
+  assert.ok(errores.some((e) => e.startsWith('clienteCorreo')));
+  assert.ok(errores.some((e) => e.startsWith('clienteTelefono')));
+
+  // Revisión guardada en el teléfono antes de estos campos: se acepta con advertencia
+  const antigua = copia();
+  delete antigua.clienteCorreo;
+  delete antigua.clienteTelefono;
+  delete antigua.enviada;
+  const v = validarRevision(antigua, antigua.id);
+  assert.deepEqual(v.errores, []);
+  assert.ok(v.advertencias.includes('Sin correo del cliente'));
+});
+
+test('ficha técnica: límites de validación', () => {
+  const c = copia();
+  c.dispositivo = { ...c.dispositivo, ficha: [{ grupo: 'Batería', nombre: 'x', valor: 'v'.repeat(301) }] };
+  const { errores } = validarRevision(c, c.id);
+  assert.ok(errores.some((e) => e.startsWith('dispositivo.ficha[0].valor')));
+  c.dispositivo.ficha = Array.from({ length: 121 }, () => ({ grupo: 'g', nombre: 'n', valor: 'v' }));
+  assert.ok(validarRevision(c, c.id).errores.some((e) => e.includes('hasta 120')));
 });
 
 test('conflictos: mismo id con otro contenido o folio repetido → 409', async () => {
@@ -119,6 +152,16 @@ test('RF-16: el detalle muestra exactamente las pruebas almacenadas', async () =
   assert.match(html, /Cliente Demostración/);
   assert.match(html, /Técnico Uno/);
   assert.match(html, /abc123def/);
+  assert.match(html, /cliente@ejemplo\.com/);
+  assert.match(html, /\+52 55 1234 5678/);
+  assert.match(html, /Enviada desde el teléfono/);
+  assert.match(html, /<dt>Marca<\/dt><dd>google<\/dd>/);
+  assert.match(html, /<dt>Modelo<\/dt><dd>Pixel 8<\/dd>/);
+  assert.match(html, /Ficha técnica del teléfono/);
+  // Grupos en el orden de la app: Identificación → Procesador → Batería
+  const orden = ['Identificación', 'Procesador', 'Batería'].map((g) => html.indexOf(`<summary>${g} `));
+  assert.ok(orden.every((i) => i > 0) && orden[0] < orden[1] && orden[1] < orden[2], String(orden));
+  assert.doesNotMatch(html, /Fallas comunes/);
 });
 
 test('búsqueda de clientes (sin acentos) y dispositivos', async () => {
@@ -185,6 +228,9 @@ test('RF-20: reporte PDF válido con la revisión', async () => {
   assert.ok(texto.includes('SC-20261127-101500-3DEF'));
   assert.ok(texto.includes('Multit\xE1ctil')); // acento en WinAnsi
   assert.ok(texto.includes('Aceptada por el cliente'));
+  assert.ok(texto.includes('cliente@ejemplo.com'));
+  assert.ok(texto.includes('Ficha t\xE9cnica del tel\xE9fono'));
+  assert.ok(!texto.includes('Fallas comunes'));
 });
 
 test('el HTML escapa los datos recibidos', async () => {
@@ -199,4 +245,51 @@ test('cerrar sesión invalida la cookie', async () => {
   const r = await formulario('/salir', { csrf });
   assert.equal(r.status, 303);
   assert.equal((await web('/')).status, 303);
+});
+
+test('una base creada antes de los campos nuevos se migra sin perder datos', () => {
+  const os = require('node:os');
+  const { DatabaseSync } = require('node:sqlite');
+  const { abrir } = require('../src/db');
+  const ruta = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sc-')), 'vieja.db');
+  const vieja = new DatabaseSync(ruta);
+  vieja.exec(`CREATE TABLE clientes (id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, nombre_normalizado TEXT NOT NULL UNIQUE, creado INTEGER NOT NULL);
+    INSERT INTO clientes (nombre, nombre_normalizado, creado) VALUES ('Ana', 'ana', 1);
+    CREATE TABLE dispositivos (id TEXT PRIMARY KEY, fabricante TEXT NOT NULL, modelo TEXT NOT NULL, version_android TEXT NOT NULL,
+      nivel_api INTEGER NOT NULL, primera_vez INTEGER NOT NULL, ultima_vez INTEGER NOT NULL);
+    INSERT INTO dispositivos VALUES ('b', 'motorola', 'moto g54', '14', 34, 20, 20), ('a', 'motorola', 'moto g54', '14', 34, 10, 10);`);
+  vieja.close();
+  const db = abrir(ruta);
+  const fila = db.prepare('SELECT nombre, correo, telefono FROM clientes').get();
+  assert.deepEqual({ ...fila }, { nombre: 'Ana', correo: '', telefono: '' });
+  assert.ok(db.prepare('PRAGMA table_info(revisiones)').all().some((c) => c.name === 'enviada'));
+  // Los dispositivos ya guardados reciben nombre en orden de llegada, sin choques
+  const nombres = db.prepare('SELECT id, nombre FROM dispositivos ORDER BY id').all().map((d) => `${d.id}=${d.nombre}`);
+  assert.deepEqual(nombres, ['a=Motorola moto g54', 'b=Motorola moto g54 (2)']);
+  db.close();
+  abrir(ruta).close(); // abrir dos veces no vuelve a alterar
+});
+
+test('teléfonos distintos del mismo modelo no chocan: se numeran (2), (3)…', async () => {
+  const nombre = (id) => app.db.prepare('SELECT nombre FROM dispositivos WHERE id = ?').get(id).nombre;
+  assert.equal(nombre('abc123def'), 'Google Pixel 8');
+  // «otro-equipo» (mismo modelo) llegó en una prueba anterior
+  assert.equal(nombre('otro-equipo'), 'Google Pixel 8 (2)');
+  const tercero = copia({ id: 'dddddddd-bbbb-4ccc-8ddd-eeeeeeeeeeee', folio: 'SC-TERCERO' });
+  tercero.dispositivo = { ...tercero.dispositivo, id: 'tercer-equipo' };
+  const r = await enviarRevision(tercero);
+  assert.equal(r.status, 201);
+  assert.equal((await r.json()).dispositivo, 'Google Pixel 8 (3)');
+  // El mismo teléfono conserva su nombre en revisiones posteriores
+  const otraDelPrimero = copia({ id: 'eeeeeeee-bbbb-4ccc-8ddd-eeeeeeeeeeee', folio: 'SC-PRIMERO-2' });
+  assert.equal((await enviarRevision(otraDelPrimero)).status, 201);
+  assert.equal(nombre('abc123def'), 'Google Pixel 8');
+  assert.equal(app.db.prepare("SELECT COUNT(*) n FROM dispositivos WHERE nombre LIKE 'Google Pixel 8%'").get().n, 3);
+});
+
+test('nombre base del dispositivo', () => {
+  const { nombreBaseDispositivo } = require('../src/db');
+  assert.equal(nombreBaseDispositivo({ marca: 'samsung', fabricante: 'samsung', modelo: 'SM-S918B' }), 'Samsung SM-S918B');
+  assert.equal(nombreBaseDispositivo({ marca: '', fabricante: 'Xiaomi', modelo: 'Xiaomi 13' }), 'Xiaomi 13');
+  assert.equal(nombreBaseDispositivo({ fabricante: 'Google', modelo: 'Pixel 8' }), 'Google Pixel 8');
 });

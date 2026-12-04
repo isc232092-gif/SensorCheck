@@ -1,4 +1,4 @@
-package com.example.sensorcheck.domain.diagnostico
+ package com.example.sensorcheck.domain.diagnostico
 
 /** Resultado de una prueba física. Solo CORRECTO implica que se verificó el componente. */
 enum class ResultadoPrueba(val etiqueta: String) {
@@ -29,7 +29,8 @@ enum class IdPrueba {
     ALTAVOZ, MICROFONO,
     VIBRACION,
     WIFI, BLUETOOTH, GPS,
-    BATERIA, ALMACENAMIENTO, RAM, BOTONES
+    BATERIA, ALMACENAMIENTO, RAM, BOTONES,
+    HUELLA, ROSTRO
 }
 
 /**

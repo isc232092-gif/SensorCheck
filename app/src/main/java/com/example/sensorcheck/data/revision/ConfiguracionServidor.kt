@@ -2,10 +2,12 @@ package com.example.sensorcheck.data.revision
 
 import android.content.Context
 import androidx.core.content.edit
+import com.example.sensorcheck.BuildConfig
 
 /**
- * Dirección del servicio central y clave del dispositivo. Se guardan en
- * preferencias privadas de la app; no se incluyen en el código fuente.
+ * Dirección del servicio central y clave del dispositivo. Por defecto se usa
+ * el servidor de producción; el técnico puede cambiarlos y se guardan en
+ * preferencias privadas de la app.
  */
 class ConfiguracionServidor(context: Context) {
 
@@ -14,8 +16,8 @@ class ConfiguracionServidor(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
 
     fun leer() = Datos(
-        url = prefs.getString(URL, null) ?: URL_PREDETERMINADA,
-        clave = prefs.getString(CLAVE, null).orEmpty(),
+        url = prefs.getString(URL, null)?.takeIf { it.isNotBlank() && it != URL_ANTIGUA } ?: URL_PREDETERMINADA,
+        clave = prefs.getString(CLAVE, null)?.takeIf { it.isNotBlank() } ?: CLAVE_PREDETERMINADA,
         tecnico = prefs.getString(TECNICO, null).orEmpty()
     )
 
@@ -32,7 +34,11 @@ class ConfiguracionServidor(context: Context) {
         const val URL = "url"
         const val CLAVE = "clave_dispositivo"
         const val TECNICO = "tecnico"
-        /** 10.0.2.2 = equipo anfitrión visto desde el emulador de Android. */
-        const val URL_PREDETERMINADA = "http://10.0.2.2:8080"
+        /** Servidor de producción de SensorCheck. */
+        const val URL_PREDETERMINADA = "https://sensorcheck-web-production.up.railway.app"
+        /** Valor por defecto de versiones anteriores (emulador); se sustituye por el nuevo. */
+        const val URL_ANTIGUA = "http://10.0.2.2:8080"
+        /** Viene de local.properties (sensorcheck.clave) al compilar; no está en el repositorio. */
+        val CLAVE_PREDETERMINADA: String = BuildConfig.CLAVE_SERVIDOR
     }
 }

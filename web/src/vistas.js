@@ -3,10 +3,14 @@
  * Páginas HTML renderizadas en el servidor. Todo valor variable pasa por
  * esc() para evitar inyección de HTML.
  */
-const { RESULTADOS, RANGO, DECISIONES, ESTADOS_VALIDACION, MAX_OBSERVACIONES } = require('./dominio');
+const {
+  RESULTADOS, RANGO, DECISIONES, ESTADOS_VALIDACION, MAX_OBSERVACIONES, PRUEBAS, agruparFicha,
+} = require('./dominio');
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fecha = (ms) => (ms ? new Date(ms).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+/** Con segundos: para la hora exacta de envío y recepción. */
+const fechaHora = (ms) => (ms ? new Date(ms).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'medium' }) : '—');
 const chipResultado = (r) => `<span class="chip r-${esc(r)}">${esc(RESULTADOS[r] ?? r)}</span>`;
 const chipDecision = (d) => `<span class="chip d-${esc(d)}">${esc(DECISIONES[d] ?? d)}</span>`;
 const chipValidacion = (v) => `<span class="chip v-${esc(v)}">${esc(ESTADOS_VALIDACION[v] ?? v)}</span>`;
@@ -58,7 +62,7 @@ function tablaRevisiones(lista, { cliente = true, dispositivo = true, comparar =
     <td><a href="/revisiones/${enc(r.id)}">${esc(r.folio)}</a></td>
     <td>${esc(fecha(r.fecha))}</td>
     ${cliente ? `<td><a href="/clientes/${enc(r.cliente_id)}">${esc(r.cliente)}</a></td>` : ''}
-    ${dispositivo ? `<td><a href="/dispositivos/${enc(r.dispositivo_id)}">${esc(r.fabricante)} ${esc(r.modelo)}</a></td>` : ''}
+    ${dispositivo ? `<td><a href="/dispositivos/${enc(r.dispositivo_id)}">${esc(r.dispositivo_nombre || `${r.fabricante} ${r.modelo}`)}</a></td>` : ''}
     <td>${esc(r.tecnico)}</td>
     <td>${r.correctas}/${r.total} correctas${r.fallidas ? ` · <span class="cambio-empeora">${r.fallidas} con fallo</span>` : ''}</td>
     <td>${chipValidacion(r.estado_validacion)}</td>
@@ -101,7 +105,7 @@ function busqueda(q, res, sesion) {
   </tbody></table></div>` : '<p class="muted">Sin coincidencias.</p>'}
   <h2>Dispositivos (${res.dispositivos.length})</h2>
   ${res.dispositivos.length ? `<div class="tabla"><table><thead><tr><th>Dispositivo</th><th>Identificador</th><th>Android</th><th>Revisiones</th><th>Última</th></tr></thead><tbody>
-    ${res.dispositivos.map((d) => `<tr><td><a href="/dispositivos/${enc(d.id)}">${esc(d.fabricante)} ${esc(d.modelo)}</a></td><td>${esc(d.id)}</td><td>${esc(d.version_android)}</td><td>${d.revisiones}</td><td>${esc(fecha(d.ultima_vez))}</td></tr>`).join('')}
+    ${res.dispositivos.map((d) => `<tr><td><a href="/dispositivos/${enc(d.id)}">${esc(d.nombre || `${d.fabricante} ${d.modelo}`)}</a></td><td>${esc(d.id)}</td><td>${esc(d.version_android)}</td><td>${d.revisiones}</td><td>${esc(fecha(d.ultima_vez))}</td></tr>`).join('')}
   </tbody></table></div>` : '<p class="muted">Sin coincidencias.</p>'}
   <h2>Revisiones por folio (${res.revisiones.length})</h2>
   ${tablaRevisiones(res.revisiones)}`;
@@ -112,14 +116,19 @@ function cliente(c, sesion) {
   return pagina(c.nombre, `
   <h1>${esc(c.nombre)}</h1>
   <p class="sub">Cliente · ${c.revisiones.length} revisiones</p>
+  <dl class="datos tarjeta">
+    <dt>Correo</dt><dd>${c.correo ? `<a href="mailto:${esc(c.correo)}">${esc(c.correo)}</a>` : '—'}</dd>
+    <dt>Número</dt><dd>${c.telefono ? `<a href="tel:${esc(c.telefono.replace(/[^0-9+]/g, ''))}">${esc(c.telefono)}</a>` : '—'}</dd>
+  </dl>
   <h2>Historial</h2>
   ${tablaRevisiones(c.revisiones, { cliente: false })}`, sesion);
 }
 
 function dispositivo(d, sesion, error) {
-  return pagina(`${d.fabricante} ${d.modelo}`, `
-  <h1>${esc(d.fabricante)} ${esc(d.modelo)}</h1>
-  <p class="sub">Identificador ${esc(d.id)} · Android ${esc(d.version_android)} (API ${esc(d.nivel_api)})</p>
+  const nombre = d.nombre || `${d.fabricante} ${d.modelo}`;
+  return pagina(nombre, `
+  <h1>${esc(nombre)}</h1>
+  <p class="sub">${esc(d.fabricante)} ${esc(d.modelo)} · identificador ${esc(d.id)} · Android ${esc(d.version_android)} (API ${esc(d.nivel_api)})</p>
   <dl class="datos tarjeta">
     <dt>Primera revisión</dt><dd>${esc(fecha(d.primera_vez))}</dd>
     <dt>Última revisión</dt><dd>${esc(fecha(d.ultima_vez))}</dd>
@@ -131,6 +140,20 @@ function dispositivo(d, sesion, error) {
     ${d.revisiones.length > 1 ? '<p class="acciones"><button type="submit">Comparar las 2 seleccionadas</button></p>' : ''}
   </form>`, sesion);
 }
+
+/** Ficha técnica agrupada (mismo orden que en la app). */
+function seccionFicha(ficha) {
+  if (!ficha.length) return '';
+  const grupos = agruparFicha(ficha).map(([g, datos]) => `
+    <details class="grupo-ficha" open>
+      <summary>${esc(g)} <span class="muted">(${datos.length})</span></summary>
+      <dl class="datos">${datos.map((x) => `<dt>${esc(x.nombre)}</dt><dd>${esc(x.valor)}</dd>`).join('')}</dl>
+    </details>`).join('');
+  return `<h2>Ficha técnica del teléfono</h2>
+  <p class="muted">Datos informados por Android al registrar la revisión.</p>
+  <div class="tarjeta ficha">${grupos}</div>`;
+}
+
 
 function revision(r, sesion, mensaje) {
   const resultados = r.resultados.map((x) => `<tr>
@@ -156,10 +179,17 @@ function revision(r, sesion, mensaje) {
   </p>
   <div class="tarjeta"><dl class="datos">
     <dt>Cliente</dt><dd><a href="/clientes/${enc(r.cliente_id)}">${esc(r.cliente)}</a></dd>
+    <dt>Correo del cliente</dt><dd>${r.cliente_correo ? `<a href="mailto:${esc(r.cliente_correo)}">${esc(r.cliente_correo)}</a>` : '—'}</dd>
+    <dt>Número del cliente</dt><dd>${r.cliente_telefono ? `<a href="tel:${esc(r.cliente_telefono.replace(/[^0-9+]/g, ''))}">${esc(r.cliente_telefono)}</a>` : '—'}</dd>
     <dt>Técnico responsable</dt><dd>${esc(r.tecnico)}</dd>
-    <dt>Fecha de la revisión</dt><dd>${esc(fecha(r.fecha))}</dd>
-    <dt>Recibida</dt><dd>${esc(fecha(r.recibida))}</dd>
-    <dt>Dispositivo</dt><dd>${esc(r.fabricante)} ${esc(r.modelo)} · ${esc(r.dispositivo_id)}</dd>
+    <dt>Fecha de la revisión</dt><dd>${esc(fechaHora(r.fecha))}</dd>
+    <dt>Enviada desde el teléfono</dt><dd>${esc(fechaHora(r.enviada))}</dd>
+    <dt>Recibida en el servidor</dt><dd>${esc(fechaHora(r.recibida))}</dd>
+    <dt>Nombre del dispositivo</dt><dd><a href="/dispositivos/${enc(r.dispositivo_id)}">${esc(r.dispositivo_nombre || `${r.fabricante} ${r.modelo}`)}</a></dd>
+    <dt>Marca</dt><dd>${esc(r.marca || r.fabricante)}</dd>
+    <dt>Modelo</dt><dd>${esc(r.modelo)}</dd>
+    <dt>Fabricante</dt><dd>${esc(r.fabricante)}</dd>
+    <dt>Identificador</dt><dd>${esc(r.dispositivo_id)}</dd>
     <dt>Android</dt><dd>${esc(r.version_android)} (API ${esc(r.nivel_api)}) · app ${esc(r.version_app || '—')}</dd>
     <dt>Registro</dt><dd>${chipValidacion(r.estado_validacion)} · sincronizado desde Android</dd>
     <dt>Respuesta del cliente</dt><dd>${chipDecision(r.decision)}${r.decision_fecha ? ` <span class="muted">${esc(fecha(r.decision_fecha))} por ${esc(r.decision_por)}</span>` : ''}${r.decision_nota ? `<div>${esc(r.decision_nota)}</div>` : ''}</dd>
@@ -169,6 +199,8 @@ function revision(r, sesion, mensaje) {
   <h2>Resultados (${r.resultados.length} pruebas realizadas)</h2>
   <p class="muted">Se muestran únicamente las pruebas incluidas en esta revisión, con la evidencia registrada en el teléfono.</p>
   <div class="tabla"><table><thead><tr><th>Prueba</th><th>Resultado</th><th>Evidencia</th></tr></thead><tbody>${resultados}</tbody></table></div>
+
+  ${seccionFicha(r.ficha)}
 
   <h2>Observaciones</h2>
   <form class="tarjeta" method="post" action="/revisiones/${enc(r.id)}/observaciones">
@@ -219,7 +251,7 @@ function comparacion(a, b, sesion) {
   const cab = (r) => `<a href="/revisiones/${enc(r.id)}">${esc(r.folio)}</a><div class="muted">${esc(fecha(r.fecha))}</div>`;
   return pagina('Comparar revisiones', `
   <h1>Comparar revisiones</h1>
-  <p class="sub">${esc(a.fabricante)} ${esc(a.modelo)} · <a href="/dispositivos/${enc(a.dispositivo_id)}">historial</a></p>
+  <p class="sub">${esc(a.dispositivo_nombre || `${a.fabricante} ${a.modelo}`)} · <a href="/dispositivos/${enc(a.dispositivo_id)}">historial</a></p>
   <p class="muted">«No incluida» significa que esa prueba no se ejecutó en la revisión: no se presupone ningún resultado.</p>
   <div class="tabla"><table><thead><tr><th>Prueba</th><th>${cab(a)}</th><th>${cab(b)}</th><th>Cambio</th></tr></thead><tbody>${filas}</tbody></table></div>`, sesion);
 }

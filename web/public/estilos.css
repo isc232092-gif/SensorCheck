@@ -91,3 +91,18 @@ button.enlace { background: none; color: var(--primario); padding: 0; border-rad
 }
 .en-linea { display: inline; }
 .flexible { flex: 1 1 220px; }
+
+/* Ficha técnica */
+.ficha { display: grid; gap: 4px; }
+.grupo-ficha { border-bottom: 1px solid var(--borde); padding: 6px 0; }
+.grupo-ficha:last-child { border-bottom: 0; }
+.grupo-ficha summary { cursor: pointer; font-weight: 600; color: var(--primario); padding: 4px 0; }
+.grupo-ficha .datos { margin: 6px 0 4px 14px; }
+/* Movimiento discreto; se desactiva si el usuario prefiere menos animación */
+@media (prefers-reduced-motion: no-preference) {
+  main > * { animation: aparecer .35s ease-out both; }
+  .tarjeta, .cifra { transition: transform .15s ease, box-shadow .15s ease; }
+  .cifra:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgba(0, 0, 0, .08); }
+  .grupo-ficha[open] .datos { animation: aparecer .25s ease-out both; }
+  @keyframes aparecer { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+}
